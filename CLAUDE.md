@@ -8,8 +8,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 pnpm dev          # run both Vite (port 8081) and Hono API (port 8082) concurrently
 pnpm dev:ui       # Vite only
 pnpm dev:api      # Hono API only (requires .env)
+pnpm test         # vitest run (single run)
 pnpm tsc --noEmit # type-check
 pnpm lint         # ESLint
+pnpm format       # prettier --check
 pnpm check        # prettier --write + eslint --fix
 pnpm build        # production build
 ```
@@ -20,7 +22,9 @@ Env: copy `.env.example` → `.env` and fill in `OPENAI_API_KEY` and/or `GOOGLE_
 
 Two processes, one repo:
 
-**Frontend** (`src/`) — Vite + React 19 + TanStack Router (file-based, auto-generates `src/routeTree.gen.ts`) + TanStack Query + shadcn/ui (Radix, nova preset) + Tailwind v4. Entry: `src/main.tsx`. All routes live in `src/routes/`; `__root.tsx` wraps every route with devtools.
+**Frontend** (`src/`) — Vite + React 19 + TanStack Router (file-based, auto-generates `src/routeTree.gen.ts` — do not edit) + TanStack Query + shadcn/ui (Radix, nova preset) + Tailwind v4. Entry: `src/main.tsx`. All routes live in `src/routes/`; `__root.tsx` wraps every route with devtools.
+
+**Path aliases** — both `@/*` and `#/*` resolve to `./src/*` (configured in `tsconfig.json` and `package.json#imports`). Prefer `@/` for consistency with shadcn conventions.
 
 **Backend** (`server/index.ts`) — Hono on `@hono/node-server`, port 8082. Vite proxies `/api` → `http://localhost:8082`. One endpoint:
 - `POST /api/assess` — accepts `multipart/form-data` (`file`, `transcript`, `provider`, `model`, `candidateName`). Responds as `text/event-stream` (SSE via `streamSSE`), emitting JSON events: `{ stage: 'extracting_audio' | 'assessing' }` then `{ stage: 'done', result: {...} }` or `{ error: '...' }`.

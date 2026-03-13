@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "skills": {
+    "core-coding-standards": {
+      "source": "ravnhq/ai-toolkit",
+      "sourceType": "github",
+      "computedHash": "8bcc809068695139fc1084bcc4d823b2f785c942dfe45fac49f9beb2d4048ab3"
+    },
+    "hono": {
+      "source": "yusukebe/hono-skill",
+      "sourceType": "github",
+      "computedHash": "c7a4ae9efeb7ef47c6473ee4d636fced825a0c26b25372a49417075f6d566af6"
+    },
+    "lang-typescript": {
+      "source": "ravnhq/ai-toolkit",
+      "sourceType": "github",
+      "computedHash": "6420ba417bad34d6180f39209f776ae3219df055f3389fccb52363cf87a108f3"
+    },
+    "shadcn": {
+      "source": "shadcn/ui",
+      "sourceType": "github",
+      "computedHash": "91c02eb706f046fb9d6a061efbb96496e4be751b5b14c283cf82baaa50f3a985"
+    },
+    "tech-react": {
+      "source": "ravnhq/ai-toolkit",
+      "sourceType": "github",
+      "computedHash": "ce55f9a27a188584e077223d4dc47b633e8c19abde4683cd21431bdaf55a42cc"
+    },
+    "ui-ux-pro-max": {
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github",
+      "computedHash": "0a413bf988d06481f69bb81df2070741c3ba12dd9f1be2706d57f259c905992d"
+    }
+  }
+}
