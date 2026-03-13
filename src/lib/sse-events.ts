@@ -16,6 +16,7 @@ const StructuredAssessmentSchema = z.object({
     fluency: DimensionScoreSchema,
     coherence: DimensionScoreSchema,
     pronunciation: DimensionScoreSchema,
+    accent: DimensionScoreSchema,
   }),
   summary: z.string(),
 })
@@ -31,10 +32,15 @@ export const AssessmentResultSchema = z.object({
 export type AssessmentResult = z.infer<typeof AssessmentResultSchema>
 
 export const SSEEventSchema = z.discriminatedUnion('stage', [
+  z.object({ stage: z.literal('created'), assessmentId: z.string() }),
   z.object({ stage: z.literal('extracting_audio') }),
   z.object({ stage: z.literal('assessing') }),
   z.object({ stage: z.literal('debug'), message: z.string() }),
-  z.object({ stage: z.literal('done'), result: AssessmentResultSchema }),
+  z.object({
+    stage: z.literal('done'),
+    assessmentId: z.string().optional(),
+    result: AssessmentResultSchema,
+  }),
 ])
 
 export const SSEErrorSchema = z.object({ error: z.string() })

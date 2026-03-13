@@ -14,13 +14,14 @@ import { UserMenu } from './UserMenu'
 
 interface NavigationItem {
   label: string
-  href: '/dashboard' | '/assessments' | '/candidates'
+  href: '/dashboard' | '/assessments' | '/candidates' | '/settings'
 }
 
 const NAV_ITEMS: NavigationItem[] = [
   { label: 'Dashboard', href: '/dashboard' },
   { label: 'Assessments', href: '/assessments' },
   { label: 'Candidates', href: '/candidates' },
+  { label: 'Settings', href: '/settings' },
 ]
 
 interface MainNavProps {

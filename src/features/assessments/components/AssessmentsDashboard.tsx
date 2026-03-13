@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { Search, ChevronDown, Plus, Languages, X } from 'lucide-react'
+import { Search, ChevronDown, Plus, Languages, X, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
@@ -12,18 +12,29 @@ const CEFR_LEVELS: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
 
 interface AssessmentsDashboardProps {
   assessments: Assessment[]
+  isLoading?: boolean
+  error?: Error | null
   onCreateAssessment?: (data: {
+    sourceType: 'upload'
     candidateName: string
     provider: string
     model: string
     recording: File
     transcript: string
-  }) => void
+  } | {
+    sourceType: 'grain'
+    candidateName: string
+    provider: string
+    model: string
+    grainRecordingId: string
+  }) => Promise<void>
   onDeleteAssessment?: (id: string) => void
 }
 
 export function AssessmentsDashboard({
   assessments,
+  isLoading,
+  error,
   onCreateAssessment,
   onDeleteAssessment,
 }: AssessmentsDashboardProps) {
@@ -48,7 +59,9 @@ export function AssessmentsDashboard({
     return result
   }, [assessments, searchQuery, filterLevel])
 
-  const selectedAssessment = selectedId ? assessments.find((a) => a.id === selectedId) : null
+  const selectedAssessment = selectedId
+    ? assessments.find((a) => a.id === selectedId)
+    : null
 
   function handleFilterLevel(level: CefrLevel | null) {
     setFilterLevel(level)
@@ -64,8 +77,10 @@ export function AssessmentsDashboard({
               Assessments
             </h1>
             <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-              {assessments.length} assessment{assessments.length !== 1 ? 's' : ''} &middot;{' '}
-              {assessments.filter((a) => a.status === 'completed').length} completed
+              {assessments.length} assessment
+              {assessments.length !== 1 ? 's' : ''} &middot;{' '}
+              {assessments.filter((a) => a.status === 'completed').length}{' '}
+              completed
             </p>
           </div>
           <Button
@@ -144,7 +159,20 @@ export function AssessmentsDashboard({
           </div>
         </div>
 
-        {filteredAssessments.length > 0 ? (
+        {isLoading ? (
+          <div className="flex flex-col items-center justify-center py-20">
+            <Loader2 className="w-8 h-8 text-zinc-400 animate-spin mb-3" />
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              Loading assessments...
+            </p>
+          </div>
+        ) : error ? (
+          <div className="flex flex-col items-center justify-center py-20 px-4">
+            <p className="text-sm text-red-600 dark:text-red-400">
+              Failed to load assessments: {error.message}
+            </p>
+          </div>
+        ) : filteredAssessments.length > 0 ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {filteredAssessments.map((assessment) => (
               <AssessmentCard
@@ -168,7 +196,8 @@ export function AssessmentsDashboard({
                   No assessments yet
                 </h3>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4 text-center max-w-xs">
-                  Upload an interview recording to generate your first CEFR proficiency assessment.
+                  Upload an interview recording to generate your first CEFR
+                  proficiency assessment.
                 </p>
                 <Button
                   onClick={() => setCreateOpen(true)}
@@ -184,7 +213,8 @@ export function AssessmentsDashboard({
                   No matching assessments
                 </h3>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400 text-center max-w-xs">
-                  Try adjusting your search or filter to find what you're looking for.
+                  Try adjusting your search or filter to find what you're
+                  looking for.
                 </p>
               </>
             )}
@@ -200,7 +230,7 @@ export function AssessmentsDashboard({
       >
         <SheetContent
           side="right"
-          className="w-full sm:max-w-md p-0 [&>[data-slot=sheet-close]]:hidden"
+          className="w-full sm:max-w-[528px] data-[side=right]:sm:max-w-[528px] p-0 [&>[data-slot=sheet-close]]:hidden"
         >
           {selectedAssessment && (
             <AssessmentDetail

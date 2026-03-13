@@ -61,7 +61,7 @@ export function UserMenu({ user, onLogout }: UserMenuProps) {
           <ShieldCheck className="w-4 h-4" strokeWidth={1.5} />
           Reviewer Tools
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => void navigate({ to: '/assessments' })}>
+        <DropdownMenuItem onClick={() => void navigate({ to: '/settings' })}>
           <Settings className="w-4 h-4" strokeWidth={1.5} />
           Settings
         </DropdownMenuItem>
