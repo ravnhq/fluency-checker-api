@@ -1,0 +1,533 @@
+import { useState, useRef, useEffect } from 'react'
+import { Upload, FileText, Plus, ChevronsUpDown, Check } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { Input } from '@/components/ui/input'
+import { PROVIDERS, type Provider } from '@/lib/model-config'
+import { useSettings } from '@/features/settings/hooks/useSettings'
+import { useGrainAnalysis } from '../hooks/useGrainAnalysis'
+import { GrainRecordingPicker } from './GrainRecordingPicker'
+import type { GrainRecording, GrainRecordingAnalysis } from '../types'
+
+const MAX_FILE_SIZE_MB = 200
+const MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024
+
+type SourceType = 'upload' | 'grain'
+
+interface UploadSubmitData {
+  sourceType: 'upload'
+  candidateName: string
+  provider: string
+  model: string
+  recording: File
+  transcript: string
+}
+
+interface GrainSubmitData {
+  sourceType: 'grain'
+  candidateName: string
+  provider: string
+  model: string
+  grainRecordingId: string
+}
+
+type SubmitData = UploadSubmitData | GrainSubmitData
+
+interface NewAssessmentDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onSubmit?: (data: SubmitData) => Promise<void>
+}
+
+const providerEntries = Object.entries(PROVIDERS) as [
+  Provider,
+  (typeof PROVIDERS)[Provider],
+][]
+
+function ParticipantPicker({
+  participants,
+  value,
+  onChange,
+  analysis,
+}: {
+  participants: GrainRecording['participants']
+  value: string
+  onChange: (name: string) => void
+  analysis?: GrainRecordingAnalysis | null
+}) {
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const containerRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    function handleClickOutside(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [open])
+
+  const filtered = search
+    ? participants.filter((p) =>
+        p.name.toLowerCase().includes(search.toLowerCase()),
+      )
+    : participants
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(!open)
+          if (!open) setTimeout(() => inputRef.current?.focus(), 0)
+        }}
+        className={cn(
+          'flex h-9 w-full items-center justify-between rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm transition-colors',
+          value
+            ? 'text-zinc-900 dark:text-zinc-100'
+            : 'text-zinc-400',
+          open && 'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-zinc-950',
+        )}
+      >
+        <span className="truncate">{value || 'Select participant...'}</span>
+        <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 text-zinc-400" />
+      </button>
+
+      {open && (
+        <div className="absolute z-50 mt-1 w-full rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg">
+          <div className="p-1.5">
+            <input
+              ref={inputRef}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search participants..."
+              className="w-full rounded-sm border-0 bg-transparent px-2 py-1.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none"
+            />
+          </div>
+          <div className="max-h-40 overflow-y-auto border-t border-zinc-100 dark:border-zinc-800">
+            {filtered.length === 0 ? (
+              <p className="px-3 py-2 text-xs text-zinc-500">No participants found</p>
+            ) : (
+              filtered.map((p) => {
+                const stats = analysis?.participation.find(
+                  (s) => s.name === p.name,
+                )
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      onChange(p.name)
+                      setSearch('')
+                      setOpen(false)
+                    }}
+                    className={cn(
+                      'flex w-full items-center gap-2 px-3 py-1.5 text-sm transition-colors',
+                      p.name === value
+                        ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
+                        : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800',
+                    )}
+                  >
+                    <Check
+                      className={cn(
+                        'h-3.5 w-3.5 shrink-0',
+                        p.name === value ? 'opacity-100' : 'opacity-0',
+                      )}
+                    />
+                    <span className="truncate">{p.name}</span>
+                    <span className="ml-auto flex items-center gap-2 shrink-0">
+                      {stats && (
+                        <span className="text-[11px] font-medium tabular-nums text-zinc-500 dark:text-zinc-400">
+                          {stats.percentage}%
+                        </span>
+                      )}
+                      {p.email && (
+                        <span className="truncate text-xs text-zinc-400 max-w-[120px]">
+                          {p.email}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                )
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function NewAssessmentDialog({
+  open,
+  onOpenChange,
+  onSubmit,
+}: NewAssessmentDialogProps) {
+  const { settings } = useSettings()
+  const grainEnabled = settings.grain_enabled === 'true'
+
+  const [source, setSource] = useState<SourceType>('upload')
+  const [candidateName, setCandidateName] = useState('')
+  const [provider, setProvider] = useState<Provider>('openai')
+  const [model, setModel] = useState(PROVIDERS.openai.models[0].id)
+
+  // Upload state
+  const [recordingFile, setRecordingFile] = useState<File | null>(null)
+  const [transcriptMode, setTranscriptMode] = useState<'file' | 'paste'>('file')
+  const [transcriptFile, setTranscriptFile] = useState<File | null>(null)
+  const [transcriptText, setTranscriptText] = useState('')
+  const [fileSizeError, setFileSizeError] = useState<string | null>(null)
+
+  // Grain state
+  const [selectedGrainRecording, setSelectedGrainRecording] =
+    useState<GrainRecording | null>(null)
+
+  const {
+    data: grainAnalysis,
+    isLoading: analysisLoading,
+  } = useGrainAnalysis(selectedGrainRecording?.id ?? null)
+
+  const canSubmitUpload =
+    candidateName.trim() &&
+    recordingFile &&
+    !fileSizeError &&
+    (transcriptFile || transcriptText.trim())
+
+  const canSubmitGrain = candidateName.trim() && selectedGrainRecording
+
+  const canSubmit = source === 'upload' ? canSubmitUpload : canSubmitGrain
+
+  function handleProviderChange(newProvider: Provider) {
+    setProvider(newProvider)
+    setModel(PROVIDERS[newProvider].models[0].id)
+  }
+
+  function handleGrainSelect(recording: GrainRecording) {
+    setSelectedGrainRecording(recording)
+    // Auto-fill candidate name from first participant if empty
+    if (!candidateName.trim() && recording.participants.length > 0) {
+      setCandidateName(recording.participants[0].name)
+    }
+  }
+
+  async function readTranscriptFile(file: File): Promise<string> {
+    const text = await file.text()
+    const ext = file.name.split('.').pop()?.toLowerCase()
+    if (ext === 'srt' || ext === 'vtt') {
+      return text
+        .split('\n')
+        .filter((line) => {
+          if (/^\d+$/.test(line.trim())) return false
+          if (/-->/.test(line)) return false
+          if (/^WEBVTT/.test(line.trim())) return false
+          if (/^NOTE/.test(line.trim())) return false
+          if (/^Kind:/.test(line.trim())) return false
+          if (/^Language:/.test(line.trim())) return false
+          return true
+        })
+        .filter((line) => line.trim() !== '')
+        .slice(0, 150)
+        .join('\n')
+    }
+    return text
+  }
+
+  async function handleSubmit() {
+    if (!canSubmit) return
+
+    if (source === 'grain' && selectedGrainRecording) {
+      await onSubmit?.({
+        sourceType: 'grain',
+        candidateName: candidateName.trim(),
+        provider,
+        model,
+        grainRecordingId: selectedGrainRecording.id,
+      })
+    } else if (source === 'upload' && recordingFile) {
+      let transcript = transcriptText
+      if (transcriptMode === 'file' && transcriptFile) {
+        transcript = await readTranscriptFile(transcriptFile)
+      }
+
+      await onSubmit?.({
+        sourceType: 'upload',
+        candidateName: candidateName.trim(),
+        provider,
+        model,
+        recording: recordingFile,
+        transcript,
+      })
+    }
+
+    onOpenChange(false)
+    // Reset form
+    setCandidateName('')
+    setRecordingFile(null)
+    setTranscriptFile(null)
+    setTranscriptText('')
+    setFileSizeError(null)
+    setSelectedGrainRecording(null)
+    setSource('upload')
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
+        <DialogHeader>
+          <DialogTitle>New Assessment</DialogTitle>
+          <DialogDescription>
+            Upload an interview recording and transcript to generate a CEFR
+            assessment.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 py-2 overflow-y-auto min-h-0 flex-1">
+          {/* Source toggle — only show if Grain is enabled */}
+          {grainEnabled && (
+            <div className="flex rounded-md border border-zinc-200 dark:border-zinc-700 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setSource('upload')}
+                className={cn(
+                  'flex-1 px-3 py-1.5 text-xs font-medium transition-colors',
+                  source === 'upload'
+                    ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800',
+                )}
+              >
+                Upload
+              </button>
+              <button
+                type="button"
+                onClick={() => setSource('grain')}
+                className={cn(
+                  'flex-1 px-3 py-1.5 text-xs font-medium transition-colors border-l border-zinc-200 dark:border-zinc-700',
+                  source === 'grain'
+                    ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800',
+                )}
+              >
+                Grain
+              </button>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="candidate-name">Candidate Name</Label>
+            {source === 'grain' && selectedGrainRecording ? (
+              <ParticipantPicker
+                participants={selectedGrainRecording.participants}
+                value={candidateName}
+                onChange={setCandidateName}
+                analysis={grainAnalysis}
+              />
+            ) : (
+              <Input
+                id="candidate-name"
+                placeholder="Enter candidate name..."
+                value={candidateName}
+                onChange={(e) => setCandidateName(e.target.value)}
+              />
+            )}
+          </div>
+
+          {source === 'upload' ? (
+            <>
+              <div className="space-y-1.5">
+                <Label>Recording</Label>
+                <label
+                  className={cn(
+                    'flex flex-col items-center justify-center w-full h-24 rounded-lg border-2 border-dashed cursor-pointer transition-colors',
+                    recordingFile
+                      ? 'border-teal-300 dark:border-teal-700 bg-teal-50 dark:bg-teal-950'
+                      : 'border-zinc-200 dark:border-zinc-700 hover:border-indigo-300 dark:hover:border-indigo-700 hover:bg-indigo-50 dark:hover:bg-indigo-950',
+                  )}
+                >
+                  {recordingFile ? (
+                    <div className="flex items-center gap-2 text-sm text-teal-700 dark:text-teal-300">
+                      <Upload className="w-4 h-4" strokeWidth={1.5} />
+                      <span className="truncate max-w-[250px]">
+                        {recordingFile.name}
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <Upload
+                        className="w-5 h-5 text-zinc-400 mb-1"
+                        strokeWidth={1.5}
+                      />
+                      <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                        Drop audio or video file, or click to browse
+                      </span>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    className="hidden"
+                    accept="audio/*,video/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] ?? null
+                      setRecordingFile(file)
+                      if (file && file.size > MAX_FILE_SIZE) {
+                        setFileSizeError(`File exceeds ${MAX_FILE_SIZE_MB}MB limit`)
+                      } else {
+                        setFileSizeError(null)
+                      }
+                    }}
+                  />
+                </label>
+                {fileSizeError && (
+                  <p className="text-xs text-red-600 dark:text-red-400 mt-1">
+                    {fileSizeError}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label>Transcript</Label>
+                  <div className="flex rounded-md border border-zinc-200 dark:border-zinc-700 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setTranscriptMode('file')}
+                      className={cn(
+                        'px-2.5 py-1 text-xs font-medium transition-colors',
+                        transcriptMode === 'file'
+                          ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
+                          : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800',
+                      )}
+                    >
+                      File
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTranscriptMode('paste')}
+                      className={cn(
+                        'px-2.5 py-1 text-xs font-medium transition-colors border-l border-zinc-200 dark:border-zinc-700',
+                        transcriptMode === 'paste'
+                          ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
+                          : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800',
+                      )}
+                    >
+                      Paste
+                    </button>
+                  </div>
+                </div>
+                {transcriptMode === 'file' ? (
+                  <label
+                    className={cn(
+                      'flex items-center justify-center w-full h-12 rounded-lg border-2 border-dashed cursor-pointer transition-colors',
+                      transcriptFile
+                        ? 'border-teal-300 dark:border-teal-700 bg-teal-50 dark:bg-teal-950'
+                        : 'border-zinc-200 dark:border-zinc-700 hover:border-indigo-300 dark:hover:border-indigo-700',
+                    )}
+                  >
+                    {transcriptFile ? (
+                      <span className="flex items-center gap-2 text-xs text-teal-700 dark:text-teal-300">
+                        <FileText className="w-3.5 h-3.5" strokeWidth={1.5} />
+                        {transcriptFile.name}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                        Upload transcript file (.txt, .srt, .vtt)
+                      </span>
+                    )}
+                    <input
+                      type="file"
+                      className="hidden"
+                      accept=".txt,.srt,.vtt"
+                      onChange={(e) =>
+                        setTranscriptFile(e.target.files?.[0] ?? null)
+                      }
+                    />
+                  </label>
+                ) : (
+                  <textarea
+                    value={transcriptText}
+                    onChange={(e) => setTranscriptText(e.target.value)}
+                    placeholder="Paste the interview transcript here..."
+                    rows={4}
+                    className="w-full rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950 resize-none"
+                  />
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="space-y-1.5">
+              <Label>Grain Recording</Label>
+              <GrainRecordingPicker
+                selectedId={selectedGrainRecording?.id ?? null}
+                onSelect={handleGrainSelect}
+                enabled={source === 'grain' && open}
+                analysis={grainAnalysis ?? null}
+                analysisLoading={analysisLoading}
+              />
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="provider">Provider</Label>
+              <select
+                id="provider"
+                value={provider}
+                onChange={(e) =>
+                  handleProviderChange(e.target.value as Provider)
+                }
+                className="h-9 w-full rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
+              >
+                {providerEntries.map(([key, config]) => (
+                  <option key={key} value={key}>
+                    {config.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="model">Model</Label>
+              <select
+                id="model"
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+                className="h-9 w-full rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
+              >
+                {PROVIDERS[provider].models.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleSubmit}
+            disabled={!canSubmit}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white"
+          >
+            <Plus className="w-4 h-4" strokeWidth={1.5} />
+            Run Assessment
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
