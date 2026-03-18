@@ -6,7 +6,7 @@ export const Route = createFileRoute('/assessments')({
 })
 
 function AssessmentsPage() {
-  const { assessments, isLoading, error, createAssessment, deleteAssessment } =
+  const { assessments, isLoading, error, createAssessment, deleteAssessment, isCreating, uploadProgress } =
     useAssessments()
 
   return (
@@ -14,6 +14,8 @@ function AssessmentsPage() {
       assessments={assessments}
       isLoading={isLoading}
       error={error as Error | null}
+      isCreating={isCreating}
+      uploadProgress={uploadProgress}
       onCreateAssessment={createAssessment}
       onDeleteAssessment={deleteAssessment}
     />

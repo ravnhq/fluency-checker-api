@@ -1,0 +1,15 @@
+# Copy to terraform.tfvars and fill in your values.
+# terraform.tfvars is gitignored — API keys are NOT stored here.
+# Use: ./infra/aws/deploy.sh --set-secrets  to push secrets to AWS Secrets Manager.
+
+aws_region    = "us-east-1"
+app_name      = "fluency-checker"
+environment   = "production"
+
+# Fargate compute — 512 CPU / 1024 MB is enough for this workload
+cpu           = 512
+memory        = 1024
+desired_count = 1
+
+# Optional: set a custom domain (ACM certificate must exist in us-east-1)
+# domain = "fluency.example.com"

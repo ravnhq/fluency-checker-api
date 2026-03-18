@@ -1,6 +1,6 @@
-import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core'
+import { pgTable, text, boolean } from 'drizzle-orm/pg-core'
 
-export const assessments = sqliteTable('assessments', {
+export const assessments = pgTable('assessments', {
   id: text('id').primaryKey(),
   candidateName: text('candidate_name').notNull(),
   provider: text('provider').notNull(),
@@ -10,13 +10,13 @@ export const assessments = sqliteTable('assessments', {
   }).notNull(),
   createdAt: text('created_at').notNull(),
   recordingFileName: text('recording_file_name').notNull(),
-  hasTranscript: integer('has_transcript', { mode: 'boolean' }).notNull(),
+  hasTranscript: boolean('has_transcript').notNull(),
   resultJson: text('result_json'),
   error: text('error'),
   sourceType: text('source_type').notNull().default('upload'),
 })
 
-export const settings = sqliteTable('settings', {
+export const settings = pgTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
   updatedAt: text('updated_at').notNull(),

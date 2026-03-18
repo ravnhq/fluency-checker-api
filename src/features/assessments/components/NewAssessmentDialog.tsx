@@ -248,32 +248,35 @@ export function NewAssessmentDialog({
   async function handleSubmit() {
     if (!canSubmit) return
 
+    let submitData: SubmitData | undefined
+
     if (source === 'grain' && selectedGrainRecording) {
-      await onSubmit?.({
+      submitData = {
         sourceType: 'grain',
         candidateName: candidateName.trim(),
         provider,
         model,
         grainRecordingId: selectedGrainRecording.id,
-      })
+      }
     } else if (source === 'upload' && recordingFile) {
       let transcript = transcriptText
       if (transcriptMode === 'file' && transcriptFile) {
         transcript = await readTranscriptFile(transcriptFile)
       }
-
-      await onSubmit?.({
+      submitData = {
         sourceType: 'upload',
         candidateName: candidateName.trim(),
         provider,
         model,
         recording: recordingFile,
         transcript,
-      })
+      }
     }
 
+    if (!submitData) return
+
+    // Close and reset immediately so the user isn't blocked waiting for the SSE stream
     onOpenChange(false)
-    // Reset form
     setCandidateName('')
     setRecordingFile(null)
     setTranscriptFile(null)
@@ -281,6 +284,8 @@ export function NewAssessmentDialog({
     setFileSizeError(null)
     setSelectedGrainRecording(null)
     setSource('upload')
+
+    void onSubmit?.(submitData)
   }
 
   return (
