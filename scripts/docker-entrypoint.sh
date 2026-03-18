@@ -9,14 +9,12 @@
 #                      passed directly). No fetch is performed.
 #   AWS (ECS Fargate) — ECS injects DATABASE_URL, OPENAI_API_KEY, and GOOGLE_GENERATIVE_AI_API_KEY
 #                       as plain env vars before the container starts. No fetch needed.
-#   GCP (Compute Engine VM) — fetches secrets from GCP Secret Manager at runtime
-#                              using the host VM's service account token.
 #
-# Set CLOUD_PROVIDER=local|aws|gcp (defaults to gcp).
+# Set CLOUD_PROVIDER=local|aws (defaults to local).
 
 set -euo pipefail
 
-CLOUD="${CLOUD_PROVIDER:-gcp}"
+CLOUD="${CLOUD_PROVIDER:-local}"
 
 # ─── local mode ───────────────────────────────────────────────────────────────
 if [[ "$CLOUD" == "local" ]]; then
@@ -32,47 +30,9 @@ elif [[ "$CLOUD" == "aws" ]]; then
   [[ -n "${GOOGLE_GENERATIVE_AI_API_KEY:-}"    ]] || { echo "[entrypoint] ERROR: GOOGLE_GENERATIVE_AI_API_KEY not injected by ECS." >&2; exit 1; }
   echo "[entrypoint] Secrets injected by ECS."
 
-# ─── GCP mode — fetch from Secret Manager if any are missing ─────────────────
 else
-  if [[ -z "${DATABASE_URL:-}" ]] || [[ -z "${OPENAI_API_KEY:-}" ]] || [[ -z "${GOOGLE_GENERATIVE_AI_API_KEY:-}" ]]; then
-    METADATA_ROOT="http://metadata.google.internal/computeMetadata/v1"
-
-    gcp_token() {
-      curl -sf -H "Metadata-Flavor: Google" \
-        "${METADATA_ROOT}/instance/service-accounts/default/token" \
-        | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])"
-    }
-
-    if [[ -z "${GCP_PROJECT_ID:-}" ]]; then
-      echo "[entrypoint] Reading project ID from GCP instance metadata…"
-      GCP_PROJECT_ID=$(curl -sf -H "Metadata-Flavor: Google" \
-        "${METADATA_ROOT}/project/project-id")
-    fi
-
-    fetch_gcp_secret() {
-      local name="$1"
-      local token
-      token=$(gcp_token)
-      curl -sf \
-        -H "Authorization: Bearer $token" \
-        "https://secretmanager.googleapis.com/v1/projects/${GCP_PROJECT_ID}/secrets/${name}/versions/latest:access" \
-        | python3 -c "
-import sys, json, base64
-print(base64.b64decode(json.load(sys.stdin)['payload']['data']).decode(), end='')
-"
-    }
-
-    APP_NAME="${APP_NAME:-fluency-checker}"
-    echo "[entrypoint] Fetching secrets from GCP Secret Manager (project: ${GCP_PROJECT_ID})…"
-
-    export DATABASE_URL=$(fetch_gcp_secret "${APP_NAME}-database-url")
-    export OPENAI_API_KEY=$(fetch_gcp_secret "${APP_NAME}-openai-key")
-    export GOOGLE_GENERATIVE_AI_API_KEY=$(fetch_gcp_secret "${APP_NAME}-google-key")
-
-    echo "[entrypoint] Secrets loaded from GCP Secret Manager."
-  else
-    echo "[entrypoint] Secrets already present in environment."
-  fi
+  echo "[entrypoint] ERROR: Unknown CLOUD_PROVIDER='$CLOUD'. Must be 'local' or 'aws'." >&2
+  exit 1
 fi
 
 # ─── Database migrations ──────────────────────────────────────────────────────
