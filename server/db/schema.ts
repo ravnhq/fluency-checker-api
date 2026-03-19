@@ -1,7 +1,27 @@
-import { pgTable, text, boolean } from 'drizzle-orm/pg-core'
+import { pgTable, text, boolean, primaryKey } from 'drizzle-orm/pg-core'
+
+export const users = pgTable('users', {
+  id: text('id').primaryKey(), // Google sub claim
+  email: text('email').notNull().unique(),
+  name: text('name').notNull(),
+  avatarUrl: text('avatar_url'),
+  createdAt: text('created_at').notNull(),
+})
+
+export const sessions = pgTable('sessions', {
+  id: text('id').primaryKey(), // crypto.randomUUID()
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: text('expires_at').notNull(), // ISO-8601, 30-day absolute
+  createdAt: text('created_at').notNull(),
+})
 
 export const assessments = pgTable('assessments', {
   id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id),
   candidateName: text('candidate_name').notNull(),
   provider: text('provider').notNull(),
   model: text('model').notNull(),
@@ -16,8 +36,15 @@ export const assessments = pgTable('assessments', {
   sourceType: text('source_type').notNull().default('upload'),
 })
 
-export const settings = pgTable('settings', {
-  key: text('key').primaryKey(),
-  value: text('value').notNull(),
-  updatedAt: text('updated_at').notNull(),
-})
+export const settings = pgTable(
+  'settings',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id),
+    key: text('key').notNull(),
+    value: text('value').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
+)

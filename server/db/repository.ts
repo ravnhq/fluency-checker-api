@@ -8,6 +8,7 @@ import type {
 
 interface InsertAssessment {
   id: string
+  userId: string
   candidateName: string
   provider: string
   model: string
@@ -26,6 +27,7 @@ interface ListFilters {
 export async function insertAssessment(data: InsertAssessment): Promise<void> {
   await db.insert(assessments).values({
     id: data.id,
+    userId: data.userId,
     candidateName: data.candidateName,
     provider: data.provider,
     model: data.model,
@@ -57,13 +59,16 @@ export async function failAssessment(
     .where(eq(assessments.id, id))
 }
 
-export async function listAssessments(filters: ListFilters = {}): Promise<{
+export async function listAssessments(
+  filters: ListFilters = {},
+  userId: string,
+): Promise<{
   data: Assessment[]
   total: number
 }> {
   const { limit = 50, offset = 0, status, candidateName } = filters
 
-  const conditions = []
+  const conditions = [eq(assessments.userId, userId)]
   if (status)
     conditions.push(
       eq(assessments.status, status as 'processing' | 'completed' | 'failed'),
@@ -71,15 +76,10 @@ export async function listAssessments(filters: ListFilters = {}): Promise<{
   if (candidateName)
     conditions.push(like(assessments.candidateName, `%${candidateName}%`))
 
-  const where =
-    conditions.length === 0
-      ? undefined
-      : conditions.length === 1
-        ? conditions[0]
-        : and(...conditions)
+  const where = and(...conditions)
 
   let query = db.select().from(assessments).$dynamic()
-  if (where) query = query.where(where)
+  query = query.where(where)
   const rows = await query
     .orderBy(desc(assessments.createdAt))
     .limit(limit)
@@ -89,55 +89,69 @@ export async function listAssessments(filters: ListFilters = {}): Promise<{
     .select({ count: sql<number>`count(*)::int` })
     .from(assessments)
     .$dynamic()
-  if (where) countQuery = countQuery.where(where)
+  countQuery = countQuery.where(where)
   const [{ count }] = await countQuery
 
   return { data: rows.map(rowToAssessment), total: count }
 }
 
-export async function getAssessment(id: string): Promise<Assessment | null> {
+export async function getAssessment(
+  id: string,
+  userId: string,
+): Promise<Assessment | null> {
   const [row] = await db
     .select()
     .from(assessments)
-    .where(eq(assessments.id, id))
+    .where(and(eq(assessments.id, id), eq(assessments.userId, userId)))
   return row ? rowToAssessment(row) : null
 }
 
-export async function deleteAssessment(id: string): Promise<boolean> {
+export async function deleteAssessment(
+  id: string,
+  userId: string,
+): Promise<boolean> {
   const deleted = await db
     .delete(assessments)
-    .where(eq(assessments.id, id))
+    .where(and(eq(assessments.id, id), eq(assessments.userId, userId)))
     .returning({ id: assessments.id })
   return deleted.length > 0
 }
 
 // ── Settings CRUD ───────────────────────────────────────────────────
 
-export async function getSetting(key: string): Promise<string | null> {
+export async function getSetting(
+  key: string,
+  userId: string,
+): Promise<string | null> {
   const [row] = await db
     .select()
     .from(settings)
-    .where(eq(settings.key, key))
+    .where(and(eq(settings.userId, userId), eq(settings.key, key)))
   return row?.value ?? null
 }
 
-export async function setSetting(key: string, value: string): Promise<void> {
+export async function setSetting(
+  key: string,
+  value: string,
+  userId: string,
+): Promise<void> {
   await db
     .insert(settings)
-    .values({ key, value, updatedAt: new Date().toISOString() })
+    .values({ userId, key, value, updatedAt: new Date().toISOString() })
     .onConflictDoUpdate({
-      target: settings.key,
+      target: [settings.userId, settings.key],
       set: { value, updatedAt: new Date().toISOString() },
     })
 }
 
 export async function getSettings(
   keys: string[],
+  userId: string,
 ): Promise<Record<string, string | null>> {
   const rows = await db
     .select()
     .from(settings)
-    .where(inArray(settings.key, keys))
+    .where(and(inArray(settings.key, keys), eq(settings.userId, userId)))
 
   const map: Record<string, string | null> = {}
   for (const k of keys) map[k] = null
@@ -145,8 +159,13 @@ export async function getSettings(
   return map
 }
 
-export async function deleteSetting(key: string): Promise<void> {
-  await db.delete(settings).where(eq(settings.key, key))
+export async function deleteSetting(
+  key: string,
+  userId: string,
+): Promise<void> {
+  await db
+    .delete(settings)
+    .where(and(eq(settings.userId, userId), eq(settings.key, key)))
 }
 
 // ── Assessment helpers ──────────────────────────────────────────────

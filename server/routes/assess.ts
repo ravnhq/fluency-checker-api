@@ -14,11 +14,12 @@ import {
   failAssessment,
   getSetting,
 } from '../db/repository'
+import type { HonoEnv } from '../lib/types'
 
 const GRAIN_API_BASE = 'https://api.grain.com/_/public-api/v2'
 const GRAIN_API_VERSION = '2025-10-31'
 
-const app = new Hono()
+const app = new Hono<HonoEnv>()
 
 /** Strip markdown code fences and extract JSON from LLM response text */
 function extractJSON(text: string): unknown {
@@ -36,8 +37,9 @@ function extractJSON(text: string): unknown {
 
 /** Grain assessment — fetches audio from Grain for Google, transcript-only for OpenAI */
 async function runGrainAssessment(
-  c: Context,
+  c: Context<HonoEnv>,
   opts: {
+    userId: string
     grainRecordingId: string
     grainToken: string
     provider: string
@@ -49,6 +51,7 @@ async function runGrainAssessment(
   },
 ) {
   const {
+    userId,
     grainRecordingId,
     grainToken,
     provider,
@@ -64,6 +67,7 @@ async function runGrainAssessment(
   const assessmentId = crypto.randomUUID()
   await insertAssessment({
     id: assessmentId,
+    userId,
     candidateName,
     provider,
     model,
@@ -175,6 +179,7 @@ async function runGrainAssessment(
 
 /** POST /assess — file upload flow */
 app.post('/assess', async (c) => {
+  const user = c.get('user')
   const contentType = c.req.header('content-type') ?? ''
 
   // Grain JSON flow
@@ -183,7 +188,7 @@ app.post('/assess', async (c) => {
     const { grainRecordingId, provider, model, candidateName, debug } =
       validateGrainAssess(body)
 
-    const grainToken = await getSetting('grain_api_token')
+    const grainToken = await getSetting('grain_api_token', user.id)
     if (!grainToken) {
       return c.json(
         { error: 'Grain is not configured. Add an API token in Settings.' },
@@ -213,6 +218,7 @@ app.post('/assess', async (c) => {
     }
 
     return runGrainAssessment(c, {
+      userId: user.id,
       grainRecordingId,
       grainToken,
       provider,
@@ -238,6 +244,7 @@ app.post('/assess', async (c) => {
   const assessmentId = crypto.randomUUID()
   await insertAssessment({
     id: assessmentId,
+    userId: user.id,
     candidateName,
     provider,
     model,
