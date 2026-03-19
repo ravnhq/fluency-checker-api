@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { Assessment } from '../types'
 import { parseSSEData } from '@/lib/sse-events'
@@ -43,6 +44,7 @@ async function deleteAssessmentApi(id: string): Promise<void> {
 
 export function useAssessments() {
   const queryClient = useQueryClient()
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
 
   const {
     data: assessments = [],
@@ -52,7 +54,6 @@ export function useAssessments() {
     queryKey: ASSESSMENTS_KEY,
     queryFn: fetchAssessments,
     refetchInterval: (query) => {
-      // Poll every 5s if any assessment is still processing
       const data = query.state.data
       if (data?.some((a) => a.status === 'processing')) return 5000
       return false
@@ -61,10 +62,8 @@ export function useAssessments() {
 
   const createMutation = useMutation({
     mutationFn: async (data: CreateAssessmentData) => {
-      let response: Response
-
       if (data.sourceType === 'grain') {
-        response = await fetch('/api/assess', {
+        const response = await fetch('/api/assess', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -75,7 +74,45 @@ export function useAssessments() {
             candidateName: data.candidateName,
           }),
         })
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+        }
+
+        const reader = response.body?.getReader()
+        if (!reader) throw new Error('No response body')
+
+        const decoder = new TextDecoder()
+        let buffer = ''
+
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+
+          buffer += decoder.decode(value, { stream: true })
+          const lines = buffer.split('\n')
+          buffer = lines.pop() ?? ''
+
+          for (const line of lines) {
+            if (!line.startsWith('data:')) continue
+            const jsonStr = line.slice(5).trim()
+            if (!jsonStr) continue
+
+            const event = parseSSEData(jsonStr)
+
+            if ('error' in event) {
+              queryClient.invalidateQueries({ queryKey: ASSESSMENTS_KEY })
+              throw new Error(event.error)
+            }
+
+            const sseEvent = event as SSEEvent
+            if (sseEvent.stage === 'created' || sseEvent.stage === 'done') {
+              queryClient.invalidateQueries({ queryKey: ASSESSMENTS_KEY })
+            }
+          }
+        }
       } else {
+        // File upload — use XHR for upload progress tracking
         const formData = new FormData()
         formData.append('file', data.recording)
         formData.append('transcript', data.transcript)
@@ -83,54 +120,71 @@ export function useAssessments() {
         formData.append('model', data.model)
         formData.append('candidateName', data.candidateName)
 
-        response = await fetch('/api/assess', {
-          method: 'POST',
-          body: formData,
+        await new Promise<void>((resolve, reject) => {
+          const xhr = new XMLHttpRequest()
+          let processedLength = 0
+          let buffer = ''
+
+          xhr.upload.onprogress = (e) => {
+            if (e.lengthComputable) {
+              setUploadProgress(Math.round((e.loaded / e.total) * 100))
+            }
+          }
+
+          xhr.upload.onload = () => {
+            // Upload phase complete — server is now processing
+            setUploadProgress(null)
+          }
+
+          xhr.onreadystatechange = () => {
+            // readyState 3 = LOADING: process incremental SSE chunks
+            if (xhr.readyState < 3) return
+
+            const newText = xhr.responseText.slice(processedLength)
+            processedLength = xhr.responseText.length
+            if (!newText) return
+
+            buffer += newText
+            const lines = buffer.split('\n')
+            buffer = lines.pop() ?? ''
+
+            for (const line of lines) {
+              if (!line.startsWith('data:')) continue
+              const jsonStr = line.slice(5).trim()
+              if (!jsonStr) continue
+
+              try {
+                const event = parseSSEData(jsonStr)
+
+                if ('error' in event) {
+                  queryClient.invalidateQueries({ queryKey: ASSESSMENTS_KEY })
+                  reject(new Error(event.error))
+                  return
+                }
+
+                const sseEvent = event as SSEEvent
+                if (sseEvent.stage === 'created' || sseEvent.stage === 'done') {
+                  queryClient.invalidateQueries({ queryKey: ASSESSMENTS_KEY })
+                }
+              } catch {
+                // ignore JSON parse errors on partial chunks
+              }
+            }
+          }
+
+          xhr.onload = () => {
+            setUploadProgress(null)
+            resolve()
+          }
+
+          xhr.onerror = () => {
+            setUploadProgress(null)
+            reject(new Error('Upload failed'))
+          }
+
+          xhr.open('POST', '/api/assess')
+          xhr.send(formData)
         })
-      }
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`)
-      }
-
-      const reader = response.body?.getReader()
-      if (!reader) throw new Error('No response body')
-
-      const decoder = new TextDecoder()
-      let buffer = ''
-
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-
-        buffer += decoder.decode(value, { stream: true })
-        const lines = buffer.split('\n')
-        buffer = lines.pop() ?? ''
-
-        for (const line of lines) {
-          if (!line.startsWith('data:')) continue
-          const jsonStr = line.slice(5).trim()
-          if (!jsonStr) continue
-
-          const event = parseSSEData(jsonStr)
-
-          if ('error' in event) {
-            // Invalidate to pick up the failed status from DB
-            queryClient.invalidateQueries({ queryKey: ASSESSMENTS_KEY })
-            throw new Error(event.error)
-          }
-
-          const sseEvent = event as SSEEvent
-          if (sseEvent.stage === 'created') {
-            // Invalidate to pick up the new processing row
-            queryClient.invalidateQueries({ queryKey: ASSESSMENTS_KEY })
-          }
-
-          if (sseEvent.stage === 'done') {
-            // Invalidate to pick up the completed result from DB
-            queryClient.invalidateQueries({ queryKey: ASSESSMENTS_KEY })
-          }
-        }
       }
     },
   })
@@ -148,6 +202,7 @@ export function useAssessments() {
     error,
     createAssessment: createMutation.mutateAsync,
     isCreating: createMutation.isPending,
+    uploadProgress,
     deleteAssessment: deleteMutation.mutate,
     isDeleting: deleteMutation.isPending,
   }

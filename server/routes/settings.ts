@@ -10,8 +10,8 @@ const GRAIN_KEYS = [
 const app = new Hono()
 
 /** GET /settings — returns Grain integration settings */
-app.get('/settings', (c) => {
-  const values = getSettings([...GRAIN_KEYS])
+app.get('/settings', async (c) => {
+  const values = await getSettings([...GRAIN_KEYS])
   return c.json(values)
 })
 
@@ -21,10 +21,10 @@ app.put('/settings', async (c) => {
 
   for (const [key, value] of Object.entries(body)) {
     if (value === null || value === undefined) continue
-    setSetting(key, value)
+    await setSetting(key, value)
   }
 
-  const values = getSettings([...GRAIN_KEYS])
+  const values = await getSettings([...GRAIN_KEYS])
   return c.json(values)
 })
 
@@ -42,7 +42,7 @@ app.post('/settings/verify-grain', async (c) => {
     })
 
     if (res.ok) {
-      setSetting('grain_last_verified', new Date().toISOString())
+      await setSetting('grain_last_verified', new Date().toISOString())
       return c.json({ valid: true })
     }
 

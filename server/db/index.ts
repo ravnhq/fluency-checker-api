@@ -1,22 +1,14 @@
-import Database from 'better-sqlite3'
-import { drizzle } from 'drizzle-orm/better-sqlite3'
-import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
-import { mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { Pool } from 'pg'
+import { drizzle } from 'drizzle-orm/node-postgres'
 import * as schema from './schema'
 
-const DB_PATH = 'data/assessments.db'
+const url = process.env.DATABASE_URL!
+const isLocal = url.includes('localhost') || url.includes('127.0.0.1')
 
-// Ensure data directory exists
-mkdirSync(dirname(DB_PATH), { recursive: true })
+const pool = new Pool({
+  connectionString: url,
+  // RDS and Cloud SQL require SSL; local docker-compose does not.
+  ssl: isLocal ? false : { rejectUnauthorized: false },
+})
 
-const sqlite = new Database(DB_PATH)
-sqlite.pragma('journal_mode = WAL')
-
-export const db = drizzle(sqlite, { schema })
-
-/** Run migrations on startup */
-export function initDB() {
-  migrate(db, { migrationsFolder: 'drizzle' })
-  console.log('[db] SQLite initialized at', DB_PATH)
-}
+export const db = drizzle(pool, { schema })

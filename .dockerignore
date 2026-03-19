@@ -1,0 +1,15 @@
+node_modules
+dist
+dist-ssr
+data
+.git
+.env
+.env.*
+!.env.example
+infra
+.DS_Store
+*.local
+.tanstack
+.vscode
+.claude
+agent-os

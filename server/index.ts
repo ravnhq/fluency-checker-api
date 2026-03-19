@@ -4,14 +4,10 @@ import { cors } from 'hono/cors'
 import { bodyLimit } from 'hono/body-limit'
 import { logger } from 'hono/logger'
 import { HTTPException } from 'hono/http-exception'
-import { initDB } from './db/index'
 import assessRoute from './routes/assess'
 import assessmentsRoute from './routes/assessments'
 import settingsRoute from './routes/settings'
 import grainRoute from './routes/grain'
-
-// Initialize database (runs migrations on startup)
-initDB()
 
 const app = new Hono()
 

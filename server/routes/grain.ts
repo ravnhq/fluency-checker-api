@@ -7,8 +7,8 @@ const GRAIN_API_VERSION = '2025-10-31'
 
 const app = new Hono()
 
-function getGrainToken(): string {
-  const token = getSetting('grain_api_token')
+async function getGrainToken(): Promise<string> {
+  const token = await getSetting('grain_api_token')
   if (!token) {
     throw new HTTPException(400, {
       message: 'Grain is not configured. Add an API token in Settings.',
@@ -27,7 +27,7 @@ function grainHeaders(token: string, extra?: Record<string, string>): Record<str
 
 /** POST /grain/recordings — list recordings (proxies Grain public API) */
 app.post('/grain/recordings', async (c) => {
-  const token = getGrainToken()
+  const token = await getGrainToken()
   const body = await c.req
     .json<{
       cursor?: string
@@ -55,7 +55,7 @@ app.post('/grain/recordings', async (c) => {
 
 /** GET /grain/recordings/:id/transcript — fetch plain-text transcript */
 app.get('/grain/recordings/:id/transcript', async (c) => {
-  const token = getGrainToken()
+  const token = await getGrainToken()
   const id = c.req.param('id')
 
   const res = await fetch(`${GRAIN_API_BASE}/recordings/${id}/transcript.txt`, {
@@ -75,7 +75,7 @@ app.get('/grain/recordings/:id/transcript', async (c) => {
 
 /** GET /grain/recordings/:id/download — stream recording file */
 app.get('/grain/recordings/:id/download', async (c) => {
-  const token = getGrainToken()
+  const token = await getGrainToken()
   const id = c.req.param('id')
 
   const res = await fetch(`${GRAIN_API_BASE}/recordings/${id}/download`, {
@@ -178,7 +178,7 @@ function analyzeTranscript(text: string): {
 
 /** GET /grain/recordings/:id/analysis — analyze transcript for language + participation */
 app.get('/grain/recordings/:id/analysis', async (c) => {
-  const token = getGrainToken()
+  const token = await getGrainToken()
   const id = c.req.param('id')
 
   const res = await fetch(`${GRAIN_API_BASE}/recordings/${id}/transcript.txt`, {

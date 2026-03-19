@@ -62,7 +62,7 @@ async function runGrainAssessment(
   const recordingName = `grain-${grainRecordingId}`
 
   const assessmentId = crypto.randomUUID()
-  insertAssessment({
+  await insertAssessment({
     id: assessmentId,
     candidateName,
     provider,
@@ -147,7 +147,7 @@ async function runGrainAssessment(
       responseText = text
 
       const assessment = extractJSON(responseText)
-      completeAssessment(assessmentId, JSON.stringify(assessment))
+      await completeAssessment(assessmentId, JSON.stringify(assessment))
 
       await stream.writeSSE({
         data: JSON.stringify({
@@ -159,7 +159,7 @@ async function runGrainAssessment(
     } catch (err) {
       const errorMessage =
         err instanceof Error ? err.message : 'Assessment failed'
-      failAssessment(assessmentId, errorMessage)
+      await failAssessment(assessmentId, errorMessage)
 
       if (debug)
         await dbg(
@@ -183,7 +183,7 @@ app.post('/assess', async (c) => {
     const { grainRecordingId, provider, model, candidateName, debug } =
       validateGrainAssess(body)
 
-    const grainToken = getSetting('grain_api_token')
+    const grainToken = await getSetting('grain_api_token')
     if (!grainToken) {
       return c.json(
         { error: 'Grain is not configured. Add an API token in Settings.' },
@@ -236,7 +236,7 @@ app.post('/assess', async (c) => {
   const systemPrompt = buildSystemPrompt(candidateName)
 
   const assessmentId = crypto.randomUUID()
-  insertAssessment({
+  await insertAssessment({
     id: assessmentId,
     candidateName,
     provider,
@@ -292,7 +292,7 @@ app.post('/assess', async (c) => {
       responseText = text
 
       const assessment = extractJSON(responseText)
-      completeAssessment(assessmentId, JSON.stringify(assessment))
+      await completeAssessment(assessmentId, JSON.stringify(assessment))
 
       await stream.writeSSE({
         data: JSON.stringify({
@@ -310,7 +310,7 @@ app.post('/assess', async (c) => {
     } catch (err) {
       const errorMessage =
         err instanceof Error ? err.message : 'Assessment failed'
-      failAssessment(assessmentId, errorMessage)
+      await failAssessment(assessmentId, errorMessage)
 
       if (debug)
         await dbg(

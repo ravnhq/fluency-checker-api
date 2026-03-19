@@ -1,4 +1,4 @@
-import { eq, like, desc, sql, inArray } from 'drizzle-orm'
+import { eq, like, desc, sql, inArray, and } from 'drizzle-orm'
 import { db } from './index'
 import { assessments, settings } from './schema'
 import type {
@@ -23,43 +23,45 @@ interface ListFilters {
   candidateName?: string
 }
 
-export function insertAssessment(data: InsertAssessment) {
-  db.insert(assessments)
-    .values({
-      id: data.id,
-      candidateName: data.candidateName,
-      provider: data.provider,
-      model: data.model,
-      status: 'processing',
-      createdAt: new Date().toISOString(),
-      recordingFileName: data.recordingFileName,
-      hasTranscript: data.hasTranscript,
-      sourceType: data.sourceType ?? 'upload',
-    })
-    .run()
+export async function insertAssessment(data: InsertAssessment): Promise<void> {
+  await db.insert(assessments).values({
+    id: data.id,
+    candidateName: data.candidateName,
+    provider: data.provider,
+    model: data.model,
+    status: 'processing',
+    createdAt: new Date().toISOString(),
+    recordingFileName: data.recordingFileName,
+    hasTranscript: data.hasTranscript,
+    sourceType: data.sourceType ?? 'upload',
+  })
 }
 
-export function completeAssessment(id: string, resultJson: string) {
-  db.update(assessments)
+export async function completeAssessment(
+  id: string,
+  resultJson: string,
+): Promise<void> {
+  await db
+    .update(assessments)
     .set({ status: 'completed', resultJson })
     .where(eq(assessments.id, id))
-    .run()
 }
 
-export function failAssessment(id: string, error: string) {
-  db.update(assessments)
+export async function failAssessment(
+  id: string,
+  error: string,
+): Promise<void> {
+  await db
+    .update(assessments)
     .set({ status: 'failed', error })
     .where(eq(assessments.id, id))
-    .run()
 }
 
-export function listAssessments(filters: ListFilters = {}): {
+export async function listAssessments(filters: ListFilters = {}): Promise<{
   data: Assessment[]
   total: number
-} {
+}> {
   const { limit = 50, offset = 0, status, candidateName } = filters
-
-  let query = db.select().from(assessments).$dynamic()
 
   const conditions = []
   if (status)
@@ -69,70 +71,73 @@ export function listAssessments(filters: ListFilters = {}): {
   if (candidateName)
     conditions.push(like(assessments.candidateName, `%${candidateName}%`))
 
-  if (conditions.length === 1) {
-    query = query.where(conditions[0])
-  } else if (conditions.length > 1) {
-    query = query.where(
-      sql`${conditions.map((c) => sql`(${c})`).reduce((a, b) => sql`${a} AND ${b}`)}`,
-    )
-  }
+  const where =
+    conditions.length === 0
+      ? undefined
+      : conditions.length === 1
+        ? conditions[0]
+        : and(...conditions)
 
-  const rows = query
+  let query = db.select().from(assessments).$dynamic()
+  if (where) query = query.where(where)
+  const rows = await query
     .orderBy(desc(assessments.createdAt))
     .limit(limit)
     .offset(offset)
-    .all()
 
-  // Count total
   let countQuery = db
-    .select({ count: sql<number>`count(*)` })
+    .select({ count: sql<number>`count(*)::int` })
     .from(assessments)
     .$dynamic()
-  if (conditions.length === 1) {
-    countQuery = countQuery.where(conditions[0])
-  } else if (conditions.length > 1) {
-    countQuery = countQuery.where(
-      sql`${conditions.map((c) => sql`(${c})`).reduce((a, b) => sql`${a} AND ${b}`)}`,
-    )
-  }
-  const total = countQuery.get()?.count ?? 0
+  if (where) countQuery = countQuery.where(where)
+  const [{ count }] = await countQuery
 
-  return { data: rows.map(rowToAssessment), total }
+  return { data: rows.map(rowToAssessment), total: count }
 }
 
-export function getAssessment(id: string): Assessment | null {
-  const row = db.select().from(assessments).where(eq(assessments.id, id)).get()
+export async function getAssessment(id: string): Promise<Assessment | null> {
+  const [row] = await db
+    .select()
+    .from(assessments)
+    .where(eq(assessments.id, id))
   return row ? rowToAssessment(row) : null
 }
 
-export function deleteAssessment(id: string): boolean {
-  const result = db.delete(assessments).where(eq(assessments.id, id)).run()
-  return result.changes > 0
+export async function deleteAssessment(id: string): Promise<boolean> {
+  const deleted = await db
+    .delete(assessments)
+    .where(eq(assessments.id, id))
+    .returning({ id: assessments.id })
+  return deleted.length > 0
 }
 
 // ── Settings CRUD ───────────────────────────────────────────────────
 
-export function getSetting(key: string): string | null {
-  const row = db.select().from(settings).where(eq(settings.key, key)).get()
+export async function getSetting(key: string): Promise<string | null> {
+  const [row] = await db
+    .select()
+    .from(settings)
+    .where(eq(settings.key, key))
   return row?.value ?? null
 }
 
-export function setSetting(key: string, value: string): void {
-  db.insert(settings)
+export async function setSetting(key: string, value: string): Promise<void> {
+  await db
+    .insert(settings)
     .values({ key, value, updatedAt: new Date().toISOString() })
     .onConflictDoUpdate({
       target: settings.key,
       set: { value, updatedAt: new Date().toISOString() },
     })
-    .run()
 }
 
-export function getSettings(keys: string[]): Record<string, string | null> {
-  const rows = db
+export async function getSettings(
+  keys: string[],
+): Promise<Record<string, string | null>> {
+  const rows = await db
     .select()
     .from(settings)
     .where(inArray(settings.key, keys))
-    .all()
 
   const map: Record<string, string | null> = {}
   for (const k of keys) map[k] = null
@@ -140,8 +145,8 @@ export function getSettings(keys: string[]): Record<string, string | null> {
   return map
 }
 
-export function deleteSetting(key: string): void {
-  db.delete(settings).where(eq(settings.key, key)).run()
+export async function deleteSetting(key: string): Promise<void> {
+  await db.delete(settings).where(eq(settings.key, key))
 }
 
 // ── Assessment helpers ──────────────────────────────────────────────
