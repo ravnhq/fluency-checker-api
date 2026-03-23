@@ -1,7 +1,10 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { AssessmentsDashboard, useAssessments } from '@/features/assessments'
 
 export const Route = createFileRoute('/assessments')({
+  beforeLoad: ({ context: { queryClient } }) => {
+    if (!queryClient.getQueryData(['me'])) throw redirect({ to: '/login' })
+  },
   component: AssessmentsPage,
 })
 

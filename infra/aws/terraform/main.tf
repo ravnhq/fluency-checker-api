@@ -100,6 +100,20 @@ resource "aws_secretsmanager_secret" "database_url" {
   tags                    = { App = var.app_name, Environment = var.environment }
 }
 
+resource "aws_secretsmanager_secret" "google_client_id" {
+  name                    = "${var.app_name}-google-client-id"
+  description             = "Google OAuth client ID for ${var.app_name}"
+  recovery_window_in_days = 0
+  tags                    = { App = var.app_name, Environment = var.environment }
+}
+
+resource "aws_secretsmanager_secret" "google_client_secret" {
+  name                    = "${var.app_name}-google-client-secret"
+  description             = "Google OAuth client secret for ${var.app_name}"
+  recovery_window_in_days = 0
+  tags                    = { App = var.app_name, Environment = var.environment }
+}
+
 resource "aws_secretsmanager_secret_version" "database_url" {
   secret_id     = aws_secretsmanager_secret.database_url.id
   secret_string = "postgresql://appuser:${random_password.db.result}@${aws_db_instance.postgres.address}:5432/fluency"
@@ -140,6 +154,8 @@ resource "aws_iam_role_policy" "ecs_execution_secrets" {
         aws_secretsmanager_secret.openai_key.arn,
         aws_secretsmanager_secret.google_key.arn,
         aws_secretsmanager_secret.database_url.arn,
+        aws_secretsmanager_secret.google_client_id.arn,
+        aws_secretsmanager_secret.google_client_secret.arn,
       ]
     }]
   })
@@ -308,7 +324,7 @@ resource "aws_lb_target_group" "app" {
   target_type = "ip"
 
   health_check {
-    path                = "/api/assessments"
+    path                = "/api/health"
     protocol            = "HTTP"
     healthy_threshold   = 2
     unhealthy_threshold = 10
@@ -384,6 +400,8 @@ resource "aws_ecs_task_definition" "app" {
       { name = "OPENAI_API_KEY",               valueFrom = aws_secretsmanager_secret.openai_key.arn },
       { name = "GOOGLE_GENERATIVE_AI_API_KEY", valueFrom = aws_secretsmanager_secret.google_key.arn },
       { name = "DATABASE_URL",                 valueFrom = aws_secretsmanager_secret.database_url.arn },
+      { name = "GOOGLE_CLIENT_ID",             valueFrom = aws_secretsmanager_secret.google_client_id.arn },
+      { name = "GOOGLE_CLIENT_SECRET",         valueFrom = aws_secretsmanager_secret.google_client_secret.arn },
     ]
 
     logConfiguration = {

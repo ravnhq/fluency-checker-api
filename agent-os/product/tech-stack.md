@@ -16,9 +16,18 @@
 - **ffmpeg-static** + **fluent-ffmpeg** — video-to-audio extraction
 - SSE via `hono/streaming` (`streamSSE`)
 
+## Auth
+
+- **Google OAuth** via `@hono/oauth-providers` — server-side code flow
+- HTTP-only cookie sessions (`fluency_session`, SameSite=Lax, 30-day TTL)
+- Sessions stored in Postgres — enables instant revocation on logout
+- All data scoped per user; userId threaded through every repository query
+
 ## Database
 
-N/A — no persistence layer. Model selection stored in browser localStorage.
+- **PostgreSQL** — primary data store (local via Docker Compose)
+- **Drizzle ORM** — schema definition, migrations, query builder
+- Tables: `users`, `sessions`, `assessments`, `settings`
 
 ## Other
 

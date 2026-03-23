@@ -94,6 +94,8 @@ if $DO_SET_SECRETS; then
 
   [[ -n "${OPENAI_API_KEY:-}"               ]] || error "OPENAI_API_KEY is not set in the local environment."
   [[ -n "${GOOGLE_GENERATIVE_AI_API_KEY:-}" ]] || error "GOOGLE_GENERATIVE_AI_API_KEY is not set in the local environment."
+  [[ -n "${GOOGLE_CLIENT_ID:-}"             ]] || error "GOOGLE_CLIENT_ID is not set in the local environment."
+  [[ -n "${GOOGLE_CLIENT_SECRET:-}"         ]] || error "GOOGLE_CLIENT_SECRET is not set in the local environment."
 
   set_secret() {
     local secret_name="${APP_NAME}-${1}"
@@ -118,8 +120,10 @@ if $DO_SET_SECRETS; then
     fi
   }
 
-  set_secret "openai-key" "$OPENAI_API_KEY"
-  set_secret "google-key"  "$GOOGLE_GENERATIVE_AI_API_KEY"
+  set_secret "openai-key"           "$OPENAI_API_KEY"
+  set_secret "google-key"           "$GOOGLE_GENERATIVE_AI_API_KEY"
+  set_secret "google-client-id"     "$GOOGLE_CLIENT_ID"
+  set_secret "google-client-secret" "$GOOGLE_CLIENT_SECRET"
 
   success "Secrets pushed. ECS will inject them on next task launch."
   $DO_PLAN || $DO_DESTROY || { $SKIP_TF && $SKIP_BUILD; } || exit 0
@@ -232,7 +236,8 @@ check_secret() {
     --query 'SecretString' --output text &>/dev/null
 }
 
-if ! check_secret "openai-key" || ! check_secret "google-key"; then
+if ! check_secret "openai-key" || ! check_secret "google-key" \
+   || ! check_secret "google-client-id" || ! check_secret "google-client-secret"; then
   error "Secrets have no values yet. Run first:\n  ./infra/aws/deploy.sh --set-secrets"
 fi
 
