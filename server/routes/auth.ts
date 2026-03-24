@@ -25,6 +25,12 @@ const REDIRECT_URI = `${APP_URL}/api/auth/google`
 // - No `code` param → initiation: set state cookie, redirect to Google.
 // - `code` param present → callback: validate state, exchange code, create session.
 app.get('/google', async (c) => {
+  // User cancelled the Google account picker or an error occurred.
+  const error = c.req.query('error')
+  if (error) {
+    return c.redirect(`${APP_URL}/login?error=${encodeURIComponent(error)}`)
+  }
+
   const code = c.req.query('code')
 
   // ── Callback phase ──────────────────────────────────────────────────────────
@@ -117,6 +123,7 @@ app.get('/google', async (c) => {
     redirect_uri: REDIRECT_URI,
     response_type: 'code',
     scope: 'openid email profile',
+    prompt: 'select_account',
     state,
   })
 
