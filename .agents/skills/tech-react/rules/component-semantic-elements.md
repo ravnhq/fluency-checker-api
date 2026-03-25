@@ -52,18 +52,19 @@ Use the right HTML element for the job. Don't make divs behave like buttons.
 
 **Element selection guide:**
 
-| Purpose | Element |
-|---------|---------|
-| Clickable action | `<button>` |
-| Navigation | `<a>` or Link component |
-| Main content | `<main>` |
-| Navigation menu | `<nav>` |
-| Section heading | `<h1>` - `<h6>` |
-| Form input | `<input>`, `<select>`, `<textarea>` |
-| Article/post | `<article>` |
-| Sidebar | `<aside>` |
+| Purpose          | Element                             |
+| ---------------- | ----------------------------------- |
+| Clickable action | `<button>`                          |
+| Navigation       | `<a>` or Link component             |
+| Main content     | `<main>`                            |
+| Navigation menu  | `<nav>`                             |
+| Section heading  | `<h1>` - `<h6>`                     |
+| Form input       | `<input>`, `<select>`, `<textarea>` |
+| Article/post     | `<article>`                         |
+| Sidebar          | `<aside>`                           |
 
 **Why it matters:**
+
 - Screen readers depend on semantics
 - Keyboard navigation relies on focusable elements
 - Search engines understand semantic structure

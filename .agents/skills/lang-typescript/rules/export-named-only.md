@@ -17,14 +17,14 @@ export default function UserProfile({ userId }: Props) {
 }
 
 // Bad - default can be imported under any name, causing inconsistency
-import UserProfile from "./UserProfile";
-import Profile from "./UserProfile"; // Same thing, different name
+import UserProfile from './UserProfile'
+import Profile from './UserProfile' // Same thing, different name
 
 // Bad - unordered imports
-import { usePosts } from "./use-posts";
-import { z } from "zod";
-import { Button } from "@/shared/components/ui/button";
-import { useState } from "react";
+import { usePosts } from './use-posts'
+import { z } from 'zod'
+import { Button } from '@/shared/components/ui/button'
+import { useState } from 'react'
 ```
 
 **Correct (named exports, ordered imports):**
@@ -36,20 +36,20 @@ export function UserProfile({ userId }: Props) {
 }
 
 // Good - named import is consistent everywhere
-import { UserProfile } from "./UserProfile";
+import { UserProfile } from './UserProfile'
 
 // Good - imports ordered: external -> shared/internal -> local
-import { useState } from "react";
+import { useState } from 'react'
 
-import { z } from "zod";
+import { z } from 'zod'
 
-import { db } from "@/db";
+import { db } from '@/db'
 
 // Shared/internal packages
-import { Button } from "@/shared/components/ui/button";
+import { Button } from '@/shared/components/ui/button'
 
 // Local/feature imports
-import { usePosts } from "./use-posts";
+import { usePosts } from './use-posts'
 ```
 
 **Guidelines:**

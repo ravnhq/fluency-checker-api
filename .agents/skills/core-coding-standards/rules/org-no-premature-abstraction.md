@@ -37,7 +37,7 @@ async function sendWelcomeEmail(user: User) {
     to: user.email,
     subject: 'Welcome!',
     template: 'welcome',
-  });
+  })
 }
 
 // Later, IF we add SMS, then consider an abstraction

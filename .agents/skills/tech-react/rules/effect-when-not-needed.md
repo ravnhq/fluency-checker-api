@@ -14,13 +14,13 @@ useEffect is for synchronizing with external systems. Most of the time, you don'
 
 ```tsx
 // Bad
-const [fullName, setFullName] = useState('');
+const [fullName, setFullName] = useState('')
 useEffect(() => {
-  setFullName(firstName + ' ' + lastName);
-}, [firstName, lastName]);
+  setFullName(firstName + ' ' + lastName)
+}, [firstName, lastName])
 
 // Good - calculate during render
-const fullName = firstName + ' ' + lastName;
+const fullName = firstName + ' ' + lastName
 ```
 
 **2. Handling user events:**
@@ -29,13 +29,13 @@ const fullName = firstName + ' ' + lastName;
 // Bad
 useEffect(() => {
   if (submitted) {
-    postData(formData);
+    postData(formData)
   }
-}, [submitted]);
+}, [submitted])
 
 // Good - use event handler
 function handleSubmit() {
-  postData(formData);
+  postData(formData)
 }
 ```
 
@@ -44,25 +44,29 @@ function handleSubmit() {
 ```tsx
 // Bad
 useEffect(() => {
-  setComment('');
-}, [userId]);
+  setComment('')
+}, [userId])
 
 // Good - use key to force remount
-<CommentForm userId={userId} key={userId} />
+;<CommentForm userId={userId} key={userId} />
 ```
 
 **4. Chains of effects updating state:**
 
 ```tsx
 // Bad - effect chain
-useEffect(() => { setA(b + 1); }, [b]);
-useEffect(() => { setC(a + 1); }, [a]);
+useEffect(() => {
+  setA(b + 1)
+}, [b])
+useEffect(() => {
+  setC(a + 1)
+}, [a])
 
 // Good - update together
 function handleBChange(newB) {
-  setB(newB);
-  setA(newB + 1);
-  setC(newB + 2);
+  setB(newB)
+  setA(newB + 1)
+  setC(newB + 2)
 }
 ```
 
@@ -74,6 +78,7 @@ function handleBChange(newB) {
 - Sending analytics on page view
 
 **Why it matters:**
+
 - Effects run after render, causing extra re-renders
 - Effect chains are hard to trace and debug
 - Most effects can be replaced with simpler patterns

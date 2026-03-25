@@ -42,7 +42,10 @@ app.post('/settings/verify-grain', async (c) => {
 
   try {
     const res = await fetch('https://api.grain.com/_/public-api/me', {
-      headers: { Authorization: `Bearer ${token}`, 'Public-Api-Version': '2025-10-31' },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Public-Api-Version': '2025-10-31',
+      },
     })
 
     if (res.ok) {

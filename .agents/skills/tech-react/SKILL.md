@@ -1,16 +1,17 @@
 ---
 name: tech-react
-description: React-specific component, hook, and rendering patterns. Use when writing
+description:
+  React-specific component, hook, and rendering patterns. Use when writing
   React components, hooks, JSX, or optimizing React performance.
 metadata:
   category: framework
   extends: platform-frontend
   tags:
-  - react
-  - hooks
-  - components
-  - jsx
-  - web
+    - react
+    - hooks
+    - components
+    - jsx
+    - web
   status: ready
   version: 3
 ---

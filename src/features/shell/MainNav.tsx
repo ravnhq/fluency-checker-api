@@ -90,7 +90,10 @@ export function MainNav({ user, onLogout }: MainNavProps) {
               <SheetHeader>
                 <SheetTitle className="flex items-center gap-2">
                   <div className="w-6 h-6 rounded-md bg-indigo-600 dark:bg-indigo-500 flex items-center justify-center">
-                    <Languages className="w-3.5 h-3.5 text-white" strokeWidth={2} />
+                    <Languages
+                      className="w-3.5 h-3.5 text-white"
+                      strokeWidth={2}
+                    />
                   </div>
                   Fluent
                 </SheetTitle>
@@ -122,7 +125,9 @@ export function MainNav({ user, onLogout }: MainNavProps) {
                       {user.name}
                     </p>
                     {user.role && (
-                      <p className="text-xs text-zinc-500 dark:text-zinc-400">{user.role}</p>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                        {user.role}
+                      </p>
                     )}
                   </div>
                   <div className="flex flex-col gap-1">

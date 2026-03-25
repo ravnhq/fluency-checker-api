@@ -1,15 +1,16 @@
 ---
 name: lang-typescript
-description: TypeScript language patterns and type safety rules — strict mode, no
+description:
+  TypeScript language patterns and type safety rules — strict mode, no
   any, discriminated unions. Use when writing TypeScript code, reviewing types, or
   enforcing type safety.
 metadata:
   category: universal
   extends: core-coding-standards
   tags:
-  - typescript
-  - type-safety
-  - language
+    - typescript
+    - type-safety
+    - language
   status: ready
   version: 3
 ---

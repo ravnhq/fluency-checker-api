@@ -16,7 +16,10 @@ app.get('/assessments', async (c) => {
   const status = c.req.query('status') || undefined
   const candidateName = c.req.query('candidateName') || undefined
 
-  const result = await listAssessments({ limit, offset, status, candidateName }, user.id)
+  const result = await listAssessments(
+    { limit, offset, status, candidateName },
+    user.id,
+  )
   return c.json(result)
 })
 
