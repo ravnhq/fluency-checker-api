@@ -30,7 +30,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgomp1 \
   && rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g pnpm tsx
+RUN npm install -g pnpm
 
 WORKDIR /app
 
