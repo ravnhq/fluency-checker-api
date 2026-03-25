@@ -1,10 +1,13 @@
 import { Hono } from 'hono'
 import { serve } from '@hono/node-server'
+import { serveStatic } from '@hono/node-server/serve-static'
 import { cors } from 'hono/cors'
 import { bodyLimit } from 'hono/body-limit'
 import { logger } from 'hono/logger'
 import { HTTPException } from 'hono/http-exception'
 import type { HonoEnv } from './lib/types'
+import fs from 'node:fs'
+import path from 'node:path'
 import { requireSession } from './lib/session'
 import authRoute from './routes/auth'
 import meRoute from './routes/me'
@@ -40,6 +43,18 @@ app.route('/api', grainRoute)
 app.route('/api', modelsRoute)
 app.route('/api', uploadRoute)
 
+// In production, serve the built frontend
+const isProduction = process.env.NODE_ENV === 'production'
+if (isProduction) {
+  app.use('/*', serveStatic({ root: './dist', index: 'index.html' }))
+  // SPA fallback: any non-API GET that didn't match a static file
+  app.get('*', (c) => {
+    if (c.req.path.startsWith('/api')) return c.notFound()
+    const html = fs.readFileSync(path.resolve('dist', 'index.html'), 'utf-8')
+    return c.html(html)
+  })
+}
+
 app.onError((err, c) => {
   if (err instanceof HTTPException) {
     return c.json({ error: err.message }, err.status)
@@ -48,7 +63,7 @@ app.onError((err, c) => {
   return c.json({ error: 'Internal server error' }, 500)
 })
 
-const port = 8082
+const port = Number(process.env.PORT) || 8082
 const server = serve({ fetch: app.fetch, port }, () => {
   console.log(`API server running at http://localhost:${port}`)
 })
