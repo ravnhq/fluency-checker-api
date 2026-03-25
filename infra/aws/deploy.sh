@@ -87,15 +87,18 @@ fi
 
 # ─── Set secrets ──────────────────────────────────────────────────────────────
 # Reads API keys from local env vars and pushes them to AWS Secrets Manager.
-# Required env vars: OPENAI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY
+# Required env vars: OPENROUTER_API_KEY
 # Run once before the first deploy, then again whenever you rotate keys.
 if $DO_SET_SECRETS; then
   info "Pushing secrets to AWS Secrets Manager (region: ${AWS_REGION})…"
 
-  [[ -n "${OPENAI_API_KEY:-}"               ]] || error "OPENAI_API_KEY is not set in the local environment."
-  [[ -n "${GOOGLE_GENERATIVE_AI_API_KEY:-}" ]] || error "GOOGLE_GENERATIVE_AI_API_KEY is not set in the local environment."
+  [[ -n "${OPENROUTER_API_KEY:-}"            ]] || error "OPENROUTER_API_KEY is not set in the local environment."
   [[ -n "${GOOGLE_CLIENT_ID:-}"             ]] || error "GOOGLE_CLIENT_ID is not set in the local environment."
   [[ -n "${GOOGLE_CLIENT_SECRET:-}"         ]] || error "GOOGLE_CLIENT_SECRET is not set in the local environment."
+  [[ -n "${R2_ACCOUNT_ID:-}"               ]] || error "R2_ACCOUNT_ID is not set in the local environment."
+  [[ -n "${R2_ACCESS_KEY_ID:-}"            ]] || error "R2_ACCESS_KEY_ID is not set in the local environment."
+  [[ -n "${R2_SECRET_ACCESS_KEY:-}"        ]] || error "R2_SECRET_ACCESS_KEY is not set in the local environment."
+  [[ -n "${R2_BUCKET:-}"                   ]] || error "R2_BUCKET is not set in the local environment."
 
   set_secret() {
     local secret_name="${APP_NAME}-${1}"
@@ -120,10 +123,13 @@ if $DO_SET_SECRETS; then
     fi
   }
 
-  set_secret "openai-key"           "$OPENAI_API_KEY"
-  set_secret "google-key"           "$GOOGLE_GENERATIVE_AI_API_KEY"
+  set_secret "openrouter-key"       "$OPENROUTER_API_KEY"
   set_secret "google-client-id"     "$GOOGLE_CLIENT_ID"
   set_secret "google-client-secret" "$GOOGLE_CLIENT_SECRET"
+  set_secret "r2-account-id"        "$R2_ACCOUNT_ID"
+  set_secret "r2-access-key-id"     "$R2_ACCESS_KEY_ID"
+  set_secret "r2-secret-access-key" "$R2_SECRET_ACCESS_KEY"
+  set_secret "r2-bucket"            "$R2_BUCKET"
 
   success "Secrets pushed. ECS will inject them on next task launch."
   $DO_PLAN || $DO_DESTROY || { $SKIP_TF && $SKIP_BUILD; } || exit 0
@@ -236,8 +242,10 @@ check_secret() {
     --query 'SecretString' --output text &>/dev/null
 }
 
-if ! check_secret "openai-key" || ! check_secret "google-key" \
-   || ! check_secret "google-client-id" || ! check_secret "google-client-secret"; then
+if ! check_secret "openrouter-key" \
+   || ! check_secret "google-client-id" || ! check_secret "google-client-secret" \
+   || ! check_secret "r2-account-id" || ! check_secret "r2-access-key-id" \
+   || ! check_secret "r2-secret-access-key" || ! check_secret "r2-bucket"; then
   error "Secrets have no values yet. Run first:\n  ./infra/aws/deploy.sh --set-secrets"
 fi
 

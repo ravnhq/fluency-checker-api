@@ -1,5 +1,13 @@
 import { useState, useMemo } from 'react'
-import { Search, ChevronDown, Plus, Languages, X, Loader2, Upload } from 'lucide-react'
+import {
+  Search,
+  ChevronDown,
+  Plus,
+  Languages,
+  X,
+  Loader2,
+  Upload,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
@@ -16,20 +24,22 @@ interface AssessmentsDashboardProps {
   error?: Error | null
   isCreating?: boolean
   uploadProgress?: number | null
-  onCreateAssessment?: (data: {
-    sourceType: 'upload'
-    candidateName: string
-    provider: string
-    model: string
-    recording: File
-    transcript: string
-  } | {
-    sourceType: 'grain'
-    candidateName: string
-    provider: string
-    model: string
-    grainRecordingId: string
-  }) => Promise<void>
+  onCreateAssessment?: (
+    data:
+      | {
+          sourceType: 'upload'
+          candidateName: string
+          model: string
+          recording: File
+          transcript: string
+        }
+      | {
+          sourceType: 'grain'
+          candidateName: string
+          model: string
+          grainRecordingId: string
+        },
+  ) => Promise<void>
   onDeleteAssessment?: (id: string) => void
 }
 
@@ -167,9 +177,15 @@ export function AssessmentsDashboard({
           <div className="mb-5 rounded-lg border border-indigo-100 dark:border-indigo-900 bg-indigo-50 dark:bg-indigo-950 px-4 py-3">
             <div className="flex items-center gap-2 mb-2">
               {uploadProgress !== null ? (
-                <Upload className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400 shrink-0" strokeWidth={1.5} />
+                <Upload
+                  className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400 shrink-0"
+                  strokeWidth={1.5}
+                />
               ) : (
-                <Loader2 className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400 shrink-0 animate-spin" strokeWidth={1.5} />
+                <Loader2
+                  className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400 shrink-0 animate-spin"
+                  strokeWidth={1.5}
+                />
               )}
               <span className="text-sm text-indigo-700 dark:text-indigo-300 flex-1">
                 {uploadProgress !== null

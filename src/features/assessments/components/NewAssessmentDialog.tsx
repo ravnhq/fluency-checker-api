@@ -1,5 +1,12 @@
 import { useState, useRef, useEffect } from 'react'
-import { Upload, FileText, Plus, ChevronsUpDown, Check } from 'lucide-react'
+import {
+  Upload,
+  FileText,
+  Plus,
+  ChevronsUpDown,
+  Check,
+  Search,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
@@ -12,7 +19,8 @@ import {
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
-import { PROVIDERS, type Provider } from '@/lib/model-config'
+import { DEFAULT_MODEL, type ModelInfo } from '@/lib/model-config'
+import { useModels } from '@/hooks/useModels'
 import { useSettings } from '@/features/settings/hooks/useSettings'
 import { useGrainAnalysis } from '../hooks/useGrainAnalysis'
 import { GrainRecordingPicker } from './GrainRecordingPicker'
@@ -26,7 +34,6 @@ type SourceType = 'upload' | 'grain'
 interface UploadSubmitData {
   sourceType: 'upload'
   candidateName: string
-  provider: string
   model: string
   recording: File
   transcript: string
@@ -35,7 +42,6 @@ interface UploadSubmitData {
 interface GrainSubmitData {
   sourceType: 'grain'
   candidateName: string
-  provider: string
   model: string
   grainRecordingId: string
 }
@@ -47,11 +53,6 @@ interface NewAssessmentDialogProps {
   onOpenChange: (open: boolean) => void
   onSubmit?: (data: SubmitData) => Promise<void>
 }
-
-const providerEntries = Object.entries(PROVIDERS) as [
-  Provider,
-  (typeof PROVIDERS)[Provider],
-][]
 
 function ParticipantPicker({
   participants,
@@ -72,7 +73,10 @@ function ParticipantPicker({
   useEffect(() => {
     if (!open) return
     function handleClickOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
         setOpen(false)
       }
     }
@@ -96,10 +100,9 @@ function ParticipantPicker({
         }}
         className={cn(
           'flex h-9 w-full items-center justify-between rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm transition-colors',
-          value
-            ? 'text-zinc-900 dark:text-zinc-100'
-            : 'text-zinc-400',
-          open && 'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-zinc-950',
+          value ? 'text-zinc-900 dark:text-zinc-100' : 'text-zinc-400',
+          open &&
+            'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-zinc-950',
         )}
       >
         <span className="truncate">{value || 'Select participant...'}</span>
@@ -119,7 +122,9 @@ function ParticipantPicker({
           </div>
           <div className="max-h-40 overflow-y-auto border-t border-zinc-100 dark:border-zinc-800">
             {filtered.length === 0 ? (
-              <p className="px-3 py-2 text-xs text-zinc-500">No participants found</p>
+              <p className="px-3 py-2 text-xs text-zinc-500">
+                No participants found
+              </p>
             ) : (
               filtered.map((p) => {
                 const stats = analysis?.participation.find(
@@ -171,6 +176,130 @@ function ParticipantPicker({
   )
 }
 
+function ModelPicker({
+  models,
+  value,
+  onChange,
+}: {
+  models: ModelInfo[]
+  value: string
+  onChange: (id: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const containerRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    function handleClickOutside(e: MouseEvent) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [open])
+
+  const selectedModel = models.find((m) => m.id === value)
+
+  const filtered = search
+    ? models.filter(
+        (m) =>
+          m.name.toLowerCase().includes(search.toLowerCase()) ||
+          m.id.toLowerCase().includes(search.toLowerCase()),
+      )
+    : models
+
+  // Group filtered models by vendor
+  const grouped = filtered.reduce<Record<string, ModelInfo[]>>((acc, m) => {
+    const vendor = m.id.split('/')[0] ?? 'other'
+    const label = vendor.charAt(0).toUpperCase() + vendor.slice(1)
+    if (!acc[label]) acc[label] = []
+    acc[label]!.push(m)
+    return acc
+  }, {})
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(!open)
+          if (!open) setTimeout(() => inputRef.current?.focus(), 0)
+        }}
+        className={cn(
+          'flex h-9 w-full items-center justify-between rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm transition-colors',
+          selectedModel ? 'text-zinc-900 dark:text-zinc-100' : 'text-zinc-400',
+          open &&
+            'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-zinc-950',
+        )}
+      >
+        <span className="truncate">
+          {selectedModel?.name ?? 'Select model...'}
+        </span>
+        <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 text-zinc-400" />
+      </button>
+
+      {open && (
+        <div className="absolute z-50 mt-1 w-full rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg">
+          <div className="flex items-center gap-2 px-2.5 py-1.5">
+            <Search className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+            <input
+              ref={inputRef}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search models..."
+              className="w-full border-0 bg-transparent py-0.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none"
+            />
+          </div>
+          <div className="max-h-52 overflow-y-auto border-t border-zinc-100 dark:border-zinc-800">
+            {filtered.length === 0 ? (
+              <p className="px-3 py-2 text-xs text-zinc-500">No models found</p>
+            ) : (
+              Object.entries(grouped).map(([vendor, vendorModels]) => (
+                <div key={vendor}>
+                  <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    {vendor}
+                  </p>
+                  {vendorModels.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        onChange(m.id)
+                        setSearch('')
+                        setOpen(false)
+                      }}
+                      className={cn(
+                        'flex w-full items-center gap-2 px-3 py-1.5 text-sm transition-colors',
+                        m.id === value
+                          ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
+                          : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800',
+                      )}
+                    >
+                      <Check
+                        className={cn(
+                          'h-3.5 w-3.5 shrink-0',
+                          m.id === value ? 'opacity-100' : 'opacity-0',
+                        )}
+                      />
+                      <span className="truncate">{m.name}</span>
+                    </button>
+                  ))}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function NewAssessmentDialog({
   open,
   onOpenChange,
@@ -178,11 +307,15 @@ export function NewAssessmentDialog({
 }: NewAssessmentDialogProps) {
   const { settings } = useSettings()
   const grainEnabled = settings.grain_enabled === 'true'
+  const {
+    data: models,
+    isLoading: modelsLoading,
+    error: modelsError,
+  } = useModels()
 
   const [source, setSource] = useState<SourceType>('upload')
   const [candidateName, setCandidateName] = useState('')
-  const [provider, setProvider] = useState<Provider>('openai')
-  const [model, setModel] = useState(PROVIDERS.openai.models[0].id)
+  const [model, setModel] = useState(DEFAULT_MODEL)
 
   // Upload state
   const [recordingFile, setRecordingFile] = useState<File | null>(null)
@@ -195,10 +328,9 @@ export function NewAssessmentDialog({
   const [selectedGrainRecording, setSelectedGrainRecording] =
     useState<GrainRecording | null>(null)
 
-  const {
-    data: grainAnalysis,
-    isLoading: analysisLoading,
-  } = useGrainAnalysis(selectedGrainRecording?.id ?? null)
+  const { data: grainAnalysis, isLoading: analysisLoading } = useGrainAnalysis(
+    selectedGrainRecording?.id ?? null,
+  )
 
   const canSubmitUpload =
     candidateName.trim() &&
@@ -209,11 +341,6 @@ export function NewAssessmentDialog({
   const canSubmitGrain = candidateName.trim() && selectedGrainRecording
 
   const canSubmit = source === 'upload' ? canSubmitUpload : canSubmitGrain
-
-  function handleProviderChange(newProvider: Provider) {
-    setProvider(newProvider)
-    setModel(PROVIDERS[newProvider].models[0].id)
-  }
 
   function handleGrainSelect(recording: GrainRecording) {
     setSelectedGrainRecording(recording)
@@ -254,7 +381,6 @@ export function NewAssessmentDialog({
       submitData = {
         sourceType: 'grain',
         candidateName: candidateName.trim(),
-        provider,
         model,
         grainRecordingId: selectedGrainRecording.id,
       }
@@ -266,7 +392,6 @@ export function NewAssessmentDialog({
       submitData = {
         sourceType: 'upload',
         candidateName: candidateName.trim(),
-        provider,
         model,
         recording: recordingFile,
         transcript,
@@ -387,7 +512,9 @@ export function NewAssessmentDialog({
                       const file = e.target.files?.[0] ?? null
                       setRecordingFile(file)
                       if (file && file.size > MAX_FILE_SIZE) {
-                        setFileSizeError(`File exceeds ${MAX_FILE_SIZE_MB}MB limit`)
+                        setFileSizeError(
+                          `File exceeds ${MAX_FILE_SIZE_MB}MB limit`,
+                        )
                       } else {
                         setFileSizeError(null)
                       }
@@ -483,39 +610,21 @@ export function NewAssessmentDialog({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="provider">Provider</Label>
-              <select
-                id="provider"
-                value={provider}
-                onChange={(e) =>
-                  handleProviderChange(e.target.value as Provider)
-                }
-                className="h-9 w-full rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
-              >
-                {providerEntries.map(([key, config]) => (
-                  <option key={key} value={key}>
-                    {config.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="model">Model</Label>
-              <select
-                id="model"
+          <div className="space-y-1.5">
+            <Label htmlFor="model">Model</Label>
+            {modelsLoading ? (
+              <p className="text-xs text-zinc-500">Loading models...</p>
+            ) : modelsError ? (
+              <p className="text-xs text-red-600 dark:text-red-400">
+                Failed to load models
+              </p>
+            ) : (
+              <ModelPicker
+                models={models ?? []}
                 value={model}
-                onChange={(e) => setModel(e.target.value)}
-                className="h-9 w-full rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
-              >
-                {PROVIDERS[provider].models.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+                onChange={setModel}
+              />
+            )}
           </div>
         </div>
 

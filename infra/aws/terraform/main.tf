@@ -79,16 +79,9 @@ resource "aws_ecr_lifecycle_policy" "app" {
 # AI key shells — values pushed by: ./infra/aws/deploy.sh --set-secrets
 # DATABASE_URL is managed entirely by Terraform (contains the RDS password).
 
-resource "aws_secretsmanager_secret" "openai_key" {
-  name                    = "${var.app_name}-openai-key"
-  description             = "OpenAI API key for ${var.app_name}"
-  recovery_window_in_days = 0
-  tags                    = { App = var.app_name, Environment = var.environment }
-}
-
-resource "aws_secretsmanager_secret" "google_key" {
-  name                    = "${var.app_name}-google-key"
-  description             = "Google Generative AI API key for ${var.app_name}"
+resource "aws_secretsmanager_secret" "openrouter_key" {
+  name                    = "${var.app_name}-openrouter-key"
+  description             = "OpenRouter API key for ${var.app_name}"
   recovery_window_in_days = 0
   tags                    = { App = var.app_name, Environment = var.environment }
 }
@@ -110,6 +103,34 @@ resource "aws_secretsmanager_secret" "google_client_id" {
 resource "aws_secretsmanager_secret" "google_client_secret" {
   name                    = "${var.app_name}-google-client-secret"
   description             = "Google OAuth client secret for ${var.app_name}"
+  recovery_window_in_days = 0
+  tags                    = { App = var.app_name, Environment = var.environment }
+}
+
+resource "aws_secretsmanager_secret" "r2_account_id" {
+  name                    = "${var.app_name}-r2-account-id"
+  description             = "Cloudflare R2 account ID for ${var.app_name}"
+  recovery_window_in_days = 0
+  tags                    = { App = var.app_name, Environment = var.environment }
+}
+
+resource "aws_secretsmanager_secret" "r2_access_key_id" {
+  name                    = "${var.app_name}-r2-access-key-id"
+  description             = "Cloudflare R2 access key ID for ${var.app_name}"
+  recovery_window_in_days = 0
+  tags                    = { App = var.app_name, Environment = var.environment }
+}
+
+resource "aws_secretsmanager_secret" "r2_secret_access_key" {
+  name                    = "${var.app_name}-r2-secret-access-key"
+  description             = "Cloudflare R2 secret access key for ${var.app_name}"
+  recovery_window_in_days = 0
+  tags                    = { App = var.app_name, Environment = var.environment }
+}
+
+resource "aws_secretsmanager_secret" "r2_bucket" {
+  name                    = "${var.app_name}-r2-bucket"
+  description             = "Cloudflare R2 bucket name for ${var.app_name}"
   recovery_window_in_days = 0
   tags                    = { App = var.app_name, Environment = var.environment }
 }
@@ -151,11 +172,14 @@ resource "aws_iam_role_policy" "ecs_execution_secrets" {
       Effect = "Allow"
       Action = ["secretsmanager:GetSecretValue"]
       Resource = [
-        aws_secretsmanager_secret.openai_key.arn,
-        aws_secretsmanager_secret.google_key.arn,
+        aws_secretsmanager_secret.openrouter_key.arn,
         aws_secretsmanager_secret.database_url.arn,
         aws_secretsmanager_secret.google_client_id.arn,
         aws_secretsmanager_secret.google_client_secret.arn,
+        aws_secretsmanager_secret.r2_account_id.arn,
+        aws_secretsmanager_secret.r2_access_key_id.arn,
+        aws_secretsmanager_secret.r2_secret_access_key.arn,
+        aws_secretsmanager_secret.r2_bucket.arn,
       ]
     }]
   })
@@ -397,11 +421,14 @@ resource "aws_ecs_task_definition" "app" {
 
     # ECS injects these as plain env vars before the container starts.
     secrets = [
-      { name = "OPENAI_API_KEY",               valueFrom = aws_secretsmanager_secret.openai_key.arn },
-      { name = "GOOGLE_GENERATIVE_AI_API_KEY", valueFrom = aws_secretsmanager_secret.google_key.arn },
+      { name = "OPENROUTER_API_KEY",           valueFrom = aws_secretsmanager_secret.openrouter_key.arn },
       { name = "DATABASE_URL",                 valueFrom = aws_secretsmanager_secret.database_url.arn },
       { name = "GOOGLE_CLIENT_ID",             valueFrom = aws_secretsmanager_secret.google_client_id.arn },
       { name = "GOOGLE_CLIENT_SECRET",         valueFrom = aws_secretsmanager_secret.google_client_secret.arn },
+      { name = "R2_ACCOUNT_ID",               valueFrom = aws_secretsmanager_secret.r2_account_id.arn },
+      { name = "R2_ACCESS_KEY_ID",            valueFrom = aws_secretsmanager_secret.r2_access_key_id.arn },
+      { name = "R2_SECRET_ACCESS_KEY",        valueFrom = aws_secretsmanager_secret.r2_secret_access_key.arn },
+      { name = "R2_BUCKET",                   valueFrom = aws_secretsmanager_secret.r2_bucket.arn },
     ]
 
     logConfiguration = {

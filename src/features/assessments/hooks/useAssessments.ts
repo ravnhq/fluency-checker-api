@@ -12,7 +12,6 @@ interface AssessmentListResponse {
 interface UploadAssessmentData {
   sourceType: 'upload'
   candidateName: string
-  provider: string
   model: string
   recording: File
   transcript: string
@@ -21,7 +20,6 @@ interface UploadAssessmentData {
 interface GrainAssessmentData {
   sourceType: 'grain'
   candidateName: string
-  provider: string
   model: string
   grainRecordingId: string
 }
@@ -69,7 +67,6 @@ export function useAssessments() {
           body: JSON.stringify({
             sourceType: 'grain',
             grainRecordingId: data.grainRecordingId,
-            provider: data.provider,
             model: data.model,
             candidateName: data.candidateName,
           }),
@@ -112,18 +109,36 @@ export function useAssessments() {
           }
         }
       } else {
-        // File upload — use XHR for upload progress tracking
-        const formData = new FormData()
-        formData.append('file', data.recording)
-        formData.append('transcript', data.transcript)
-        formData.append('provider', data.provider)
-        formData.append('model', data.model)
-        formData.append('candidateName', data.candidateName)
+        // 3-step R2 upload flow:
+        // 1. Get presigned URL from server
+        // 2. Upload file directly to R2 (with progress tracking)
+        // 3. Start assessment via JSON POST (tiny payload, no file)
 
+        const file = data.recording
+
+        // Step 1: Get presigned URL
+        const params = new URLSearchParams({
+          fileName: file.name,
+          contentType: file.type,
+          fileSize: String(file.size),
+        })
+        const urlRes = await fetch(`/api/upload-url?${params}`)
+        if (!urlRes.ok) {
+          const err = await urlRes
+            .json()
+            .catch(() => ({ error: 'Failed to get upload URL' }))
+          throw new Error(
+            (err as { error?: string }).error ?? `HTTP ${urlRes.status}`,
+          )
+        }
+        const { uploadUrl, objectKey } = (await urlRes.json()) as {
+          uploadUrl: string
+          objectKey: string
+        }
+
+        // Step 2: Upload to R2 via XHR (for progress tracking)
         await new Promise<void>((resolve, reject) => {
           const xhr = new XMLHttpRequest()
-          let processedLength = 0
-          let buffer = ''
 
           xhr.upload.onprogress = (e) => {
             if (e.lengthComputable) {
@@ -132,59 +147,77 @@ export function useAssessments() {
           }
 
           xhr.upload.onload = () => {
-            // Upload phase complete — server is now processing
             setUploadProgress(null)
-          }
-
-          xhr.onreadystatechange = () => {
-            // readyState 3 = LOADING: process incremental SSE chunks
-            if (xhr.readyState < 3) return
-
-            const newText = xhr.responseText.slice(processedLength)
-            processedLength = xhr.responseText.length
-            if (!newText) return
-
-            buffer += newText
-            const lines = buffer.split('\n')
-            buffer = lines.pop() ?? ''
-
-            for (const line of lines) {
-              if (!line.startsWith('data:')) continue
-              const jsonStr = line.slice(5).trim()
-              if (!jsonStr) continue
-
-              try {
-                const event = parseSSEData(jsonStr)
-
-                if ('error' in event) {
-                  queryClient.invalidateQueries({ queryKey: ASSESSMENTS_KEY })
-                  reject(new Error(event.error))
-                  return
-                }
-
-                const sseEvent = event as SSEEvent
-                if (sseEvent.stage === 'created' || sseEvent.stage === 'done') {
-                  queryClient.invalidateQueries({ queryKey: ASSESSMENTS_KEY })
-                }
-              } catch {
-                // ignore JSON parse errors on partial chunks
-              }
-            }
           }
 
           xhr.onload = () => {
-            setUploadProgress(null)
-            resolve()
+            if (xhr.status >= 200 && xhr.status < 300) {
+              resolve()
+            } else {
+              reject(new Error(`R2 upload failed: ${xhr.status}`))
+            }
           }
 
           xhr.onerror = () => {
             setUploadProgress(null)
-            reject(new Error('Upload failed'))
+            reject(new Error('Upload to storage failed'))
           }
 
-          xhr.open('POST', '/api/assess')
-          xhr.send(formData)
+          xhr.open('PUT', uploadUrl)
+          xhr.setRequestHeader('Content-Type', file.type)
+          xhr.send(file)
         })
+
+        // Step 3: Start assessment (SSE via fetch)
+        const response = await fetch('/api/assess', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            objectKey,
+            originalFileName: file.name,
+            contentType: file.type,
+            transcript: data.transcript,
+            model: data.model,
+            candidateName: data.candidateName,
+          }),
+        })
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+        }
+
+        const reader = response.body?.getReader()
+        if (!reader) throw new Error('No response body')
+
+        const decoder = new TextDecoder()
+        let buffer = ''
+
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+
+          buffer += decoder.decode(value, { stream: true })
+          const lines = buffer.split('\n')
+          buffer = lines.pop() ?? ''
+
+          for (const line of lines) {
+            if (!line.startsWith('data:')) continue
+            const jsonStr = line.slice(5).trim()
+            if (!jsonStr) continue
+
+            const event = parseSSEData(jsonStr)
+
+            if ('error' in event) {
+              queryClient.invalidateQueries({ queryKey: ASSESSMENTS_KEY })
+              throw new Error(event.error)
+            }
+
+            const sseEvent = event as SSEEvent
+            if (sseEvent.stage === 'created' || sseEvent.stage === 'done') {
+              queryClient.invalidateQueries({ queryKey: ASSESSMENTS_KEY })
+            }
+          }
+        }
       }
     },
   })
