@@ -7,9 +7,9 @@ import { pipeline } from 'node:stream/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { formatBytes } from '../../src/lib/format'
+import { formatBytes } from '../../frontend/lib/format'
 import { getObjectStream } from './r2'
-import type { SSEStream } from './sse'
+import type { SSEStream } from '../lib/sse'
 
 export const VIDEO_TYPES = new Set([
   'video/mp4',

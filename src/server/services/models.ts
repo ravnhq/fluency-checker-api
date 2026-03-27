@@ -1,8 +1,5 @@
-import { Hono } from 'hono'
-import type { HonoEnv } from '../lib/types'
-import type { ModelInfo } from '../../src/lib/model-config'
-
-const app = new Hono<HonoEnv>()
+import type { ModelInfo } from '../../frontend/lib/model-config'
+import { env } from '../config/env'
 
 // Only models that accept audio input — required for pronunciation/fluency assessment
 const ALLOWED_PREFIXES = [
@@ -18,14 +15,14 @@ const ALLOWED_PREFIXES = [
 let cache: { models: ModelInfo[]; fetchedAt: number } | null = null
 const CACHE_TTL = 60 * 60 * 1000 // 1 hour
 
-async function fetchModels(): Promise<ModelInfo[]> {
+export async function fetchModels(): Promise<ModelInfo[]> {
   if (cache && Date.now() - cache.fetchedAt < CACHE_TTL) {
     return cache.models
   }
 
   const res = await fetch('https://openrouter.ai/api/v1/models', {
     headers: {
-      Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+      Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
     },
   })
 
@@ -50,10 +47,3 @@ async function fetchModels(): Promise<ModelInfo[]> {
   cache = { models, fetchedAt: Date.now() }
   return models
 }
-
-app.get('/models', async (c) => {
-  const models = await fetchModels()
-  return c.json({ models })
-})
-
-export default app

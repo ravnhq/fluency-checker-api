@@ -11,10 +11,9 @@ const SESSION_MAX_AGE = 60 * 60 * 24 * 30 // 30 days in seconds
 // The canonical public URL of the app.
 // - Dev:  http://localhost:8081 (Vite dev server, proxies /api/* → 8082)
 // - Prod: https://<cloudfront-domain> (set via CORS_ORIGIN env var by Terraform)
-const APP_URL = (process.env.CORS_ORIGIN ?? 'http://localhost:8081').replace(
-  /\/$/,
-  '',
-)
+import { env } from '../config/env'
+
+const APP_URL = env.CORS_ORIGIN.replace(/\/$/, '')
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
@@ -53,8 +52,8 @@ app.get('/google', async (c) => {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         code,
-        client_id: process.env.GOOGLE_CLIENT_ID!,
-        client_secret: process.env.GOOGLE_CLIENT_SECRET!,
+        client_id: env.GOOGLE_CLIENT_ID,
+        client_secret: env.GOOGLE_CLIENT_SECRET,
         redirect_uri: REDIRECT_URI,
         grant_type: 'authorization_code',
       }).toString(),
@@ -126,7 +125,7 @@ app.get('/google', async (c) => {
   })
 
   const params = new URLSearchParams({
-    client_id: process.env.GOOGLE_CLIENT_ID!,
+    client_id: env.GOOGLE_CLIENT_ID,
     redirect_uri: REDIRECT_URI,
     response_type: 'code',
     scope: 'openid email profile',
