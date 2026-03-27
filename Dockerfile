@@ -41,14 +41,14 @@ COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 
 # Copy server source + migration assets
-COPY server/      ./server/
+COPY src/server/  ./src/server/
 COPY drizzle/     ./drizzle/
 COPY drizzle.config.ts tsconfig.json package.json ./
 
-# Copy the src/ files imported by the server at runtime
-COPY src/lib/format.ts          ./src/lib/format.ts
-COPY src/lib/model-config.ts    ./src/lib/model-config.ts
-COPY src/features/assessments/types.ts ./src/features/assessments/types.ts
+# Copy the frontend files imported by the server at runtime
+COPY src/frontend/lib/format.ts              ./src/frontend/lib/format.ts
+COPY src/frontend/lib/model-config.ts        ./src/frontend/lib/model-config.ts
+COPY src/frontend/features/assessments/types.ts ./src/frontend/features/assessments/types.ts
 
 # Verify the ffmpeg-static binary is present and executable at build time
 RUN node -e "const p = require('ffmpeg-static'); if (!p) throw new Error('ffmpeg-static path is null'); require('fs').accessSync(p, require('fs').constants.X_OK); console.log('ffmpeg-static ok:', p)"
