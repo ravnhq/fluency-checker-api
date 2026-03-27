@@ -40,4 +40,4 @@ pnpm db:migrate
 # ─── Start server ─────────────────────────────────────────────────────────────
 
 echo "[entrypoint] Starting server…"
-exec node --import tsx/esm server/index.ts
+exec node --import tsx/esm src/server/index.ts
