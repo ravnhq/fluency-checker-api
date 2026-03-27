@@ -12,7 +12,12 @@ const config = defineConfig({
     devtools(),
     tsconfigPaths({ projects: ['./tsconfig.json'] }),
     tailwindcss(),
-    tanstackRouter({ target: 'react', autoCodeSplitting: true }),
+    tanstackRouter({
+      target: 'react',
+      autoCodeSplitting: true,
+      routesDirectory: './src/frontend/routes',
+      generatedRouteTree: './src/frontend/routeTree.gen.ts',
+    }),
     viteReact(),
   ],
   server: {

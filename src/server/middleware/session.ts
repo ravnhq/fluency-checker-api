@@ -3,7 +3,7 @@ import { getCookie, deleteCookie } from 'hono/cookie'
 import { eq, and, gt } from 'drizzle-orm'
 import { db } from '../db/index'
 import { sessions, users } from '../db/schema'
-import type { HonoEnv } from './types'
+import type { HonoEnv } from '../types/index'
 
 export async function requireSession(
   c: Context<HonoEnv>,

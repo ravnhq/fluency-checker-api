@@ -4,11 +4,12 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import { cors } from 'hono/cors'
 import { bodyLimit } from 'hono/body-limit'
 import { logger } from 'hono/logger'
-import { HTTPException } from 'hono/http-exception'
-import type { HonoEnv } from './lib/types'
 import fs from 'node:fs'
 import path from 'node:path'
-import { requireSession } from './lib/session'
+import { env } from './config/env'
+import type { HonoEnv } from './types/index'
+import { requireSession } from './middleware/session'
+import { errorHandler } from './middleware/errorHandler'
 import authRoute from './routes/auth'
 import meRoute from './routes/me'
 import assessRoute from './routes/assess'
@@ -20,9 +21,8 @@ import uploadRoute from './routes/upload'
 
 const app = new Hono<HonoEnv>()
 
-const CORS_ORIGIN = process.env.CORS_ORIGIN ?? 'http://localhost:8081'
 app.use('/api/*', logger())
-app.use('/api/*', cors({ origin: CORS_ORIGIN, credentials: true }))
+app.use('/api/*', cors({ origin: env.CORS_ORIGIN, credentials: true }))
 app.use('/api/*', bodyLimit({ maxSize: 5 * 1024 * 1024 })) // 5 MB — large files go direct to R2
 
 // Public endpoints — registered before the session guard
@@ -55,15 +55,9 @@ if (isProduction) {
   })
 }
 
-app.onError((err, c) => {
-  if (err instanceof HTTPException) {
-    return c.json({ error: err.message }, err.status)
-  }
-  console.error('[unhandled]', err)
-  return c.json({ error: 'Internal server error' }, 500)
-})
+app.onError(errorHandler)
 
-const port = Number(process.env.PORT) || 8082
+const port = Number(env.PORT)
 const server = serve({ fetch: app.fetch, port }, () => {
   console.log(`API server running at http://localhost:${port}`)
 })

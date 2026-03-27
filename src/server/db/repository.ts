@@ -4,7 +4,7 @@ import { assessments, settings } from './schema'
 import type {
   Assessment,
   AssessmentResult,
-} from '../../src/features/assessments/types'
+} from '../../frontend/features/assessments/types'
 
 interface InsertAssessment {
   id: string

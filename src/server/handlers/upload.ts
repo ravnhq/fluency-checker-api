@@ -1,8 +1,8 @@
-import { Hono } from 'hono'
+import type { Context } from 'hono'
 import { z } from 'zod/v4'
 import { HTTPException } from 'hono/http-exception'
-import { createUploadUrl } from '../lib/r2'
-import type { HonoEnv } from '../lib/types'
+import { createUploadUrl } from '../services/r2'
+import type { HonoEnv } from '../types/index'
 
 const MAX_FILE_SIZE = 200 * 1024 * 1024 // 200 MB
 
@@ -22,9 +22,7 @@ const UploadUrlSchema = z.object({
     }),
 })
 
-const app = new Hono<HonoEnv>()
-
-app.get('/upload-url', async (c) => {
+export async function handleGetUploadUrl(c: Context<HonoEnv>): Promise<Response> {
   const raw = {
     fileName: c.req.query('fileName') ?? '',
     contentType: c.req.query('contentType') ?? '',
@@ -42,6 +40,4 @@ app.get('/upload-url', async (c) => {
   const uploadUrl = await createUploadUrl(objectKey, contentType)
 
   return c.json({ uploadUrl, objectKey })
-})
-
-export default app
+}

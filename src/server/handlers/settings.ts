@@ -1,6 +1,6 @@
-import { Hono } from 'hono'
+import type { Context } from 'hono'
 import { getSettings, setSetting } from '../db/repository'
-import type { HonoEnv } from '../lib/types'
+import type { HonoEnv } from '../types/index'
 
 const GRAIN_KEYS = [
   'grain_enabled',
@@ -8,17 +8,13 @@ const GRAIN_KEYS = [
   'grain_last_verified',
 ] as const
 
-const app = new Hono<HonoEnv>()
-
-/** GET /settings — returns Grain integration settings */
-app.get('/settings', async (c) => {
+export async function handleGetSettings(c: Context<HonoEnv>): Promise<Response> {
   const user = c.get('user')
   const values = await getSettings([...GRAIN_KEYS], user.id)
   return c.json(values)
-})
+}
 
-/** PUT /settings — upsert settings key/value pairs */
-app.put('/settings', async (c) => {
+export async function handlePutSettings(c: Context<HonoEnv>): Promise<Response> {
   const user = c.get('user')
   const body = await c.req.json<Record<string, string | null>>()
 
@@ -29,10 +25,9 @@ app.put('/settings', async (c) => {
 
   const values = await getSettings([...GRAIN_KEYS], user.id)
   return c.json(values)
-})
+}
 
-/** POST /settings/verify-grain — test Grain API token */
-app.post('/settings/verify-grain', async (c) => {
+export async function handleVerifyGrain(c: Context<HonoEnv>): Promise<Response> {
   const user = c.get('user')
   const { token } = await c.req.json<{ token: string }>()
 
@@ -62,6 +57,4 @@ app.post('/settings/verify-grain', async (c) => {
     const message = err instanceof Error ? err.message : 'Unknown error'
     return c.json({ valid: false, error: message })
   }
-})
-
-export default app
+}
