@@ -15,8 +15,6 @@ function AssessmentsPage() {
     error,
     createAssessment,
     deleteAssessment,
-    isCreating,
-    uploadProgress,
   } = useAssessments()
 
   return (
@@ -24,8 +22,6 @@ function AssessmentsPage() {
       assessments={assessments}
       isLoading={isLoading}
       error={error as Error | null}
-      isCreating={isCreating}
-      uploadProgress={uploadProgress}
       onCreateAssessment={createAssessment}
       onDeleteAssessment={deleteAssessment}
     />
