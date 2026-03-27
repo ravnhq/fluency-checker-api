@@ -12,30 +12,30 @@ The `any` type disables TypeScript's protection. Use `unknown` and narrow, or fi
 
 ```typescript
 function processData(data: any) {
-  return data.items.map((item: any) => item.name);
+  return data.items.map((item: any) => item.name)
 }
 
 // Silently accepts anything, crashes at runtime
-processData("not an object"); // Runtime error: Cannot read 'items' of string
+processData('not an object') // Runtime error: Cannot read 'items' of string
 ```
 
 **Correct:**
 
 ```typescript
 interface DataWithItems {
-  items: Array<{ name: string }>;
+  items: Array<{ name: string }>
 }
 
 function processData(data: DataWithItems) {
-  return data.items.map(item => item.name);
+  return data.items.map((item) => item.name)
 }
 
 // Or with unknown + validation
 function processUnknown(data: unknown) {
   if (!isDataWithItems(data)) {
-    throw new Error('Invalid data format');
+    throw new Error('Invalid data format')
   }
-  return data.items.map(item => item.name);
+  return data.items.map((item) => item.name)
 }
 ```
 

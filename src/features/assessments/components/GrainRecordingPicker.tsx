@@ -30,15 +30,26 @@ function formatDate(dateStr: string): string {
 }
 
 const LANGUAGE_LABELS: Record<string, { label: string; color: string }> = {
-  en: { label: 'EN', color: 'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300' },
-  es: { label: 'ES', color: 'bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300' },
-  unknown: { label: '??', color: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400' },
+  en: {
+    label: 'EN',
+    color: 'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300',
+  },
+  es: {
+    label: 'ES',
+    color:
+      'bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300',
+  },
+  unknown: {
+    label: '??',
+    color: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400',
+  },
 }
 
 function LanguageBadge({ lang }: { lang: string }) {
   const config = LANGUAGE_LABELS[lang] ?? {
     label: lang.toUpperCase(),
-    color: 'bg-violet-100 dark:bg-violet-900 text-violet-700 dark:text-violet-300',
+    color:
+      'bg-violet-100 dark:bg-violet-900 text-violet-700 dark:text-violet-300',
   }
   return (
     <span
@@ -142,7 +153,9 @@ export function GrainRecordingPicker({
                       <Clock className="w-3 h-3" />
                       {formatDuration(recording.duration_ms)}
                     </span>
-                    <span className="shrink-0">{formatDate(recording.start_datetime)}</span>
+                    <span className="shrink-0">
+                      {formatDate(recording.start_datetime)}
+                    </span>
                     {recording.participants.length > 0 && (
                       <span className="flex items-center gap-1 min-w-0">
                         <Users className="w-3 h-3 shrink-0" />

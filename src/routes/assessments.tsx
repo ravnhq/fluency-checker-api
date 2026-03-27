@@ -9,8 +9,15 @@ export const Route = createFileRoute('/assessments')({
 })
 
 function AssessmentsPage() {
-  const { assessments, isLoading, error, createAssessment, deleteAssessment, isCreating, uploadProgress } =
-    useAssessments()
+  const {
+    assessments,
+    isLoading,
+    error,
+    createAssessment,
+    deleteAssessment,
+    isCreating,
+    uploadProgress,
+  } = useAssessments()
 
   return (
     <AssessmentsDashboard

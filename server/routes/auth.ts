@@ -11,7 +11,10 @@ const SESSION_MAX_AGE = 60 * 60 * 24 * 30 // 30 days in seconds
 // The canonical public URL of the app.
 // - Dev:  http://localhost:8081 (Vite dev server, proxies /api/* → 8082)
 // - Prod: https://<cloudfront-domain> (set via CORS_ORIGIN env var by Terraform)
-const APP_URL = (process.env.CORS_ORIGIN ?? 'http://localhost:8081').replace(/\/$/, '')
+const APP_URL = (process.env.CORS_ORIGIN ?? 'http://localhost:8081').replace(
+  /\/$/,
+  '',
+)
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
@@ -94,9 +97,13 @@ app.get('/google', async (c) => {
       })
 
     const sessionId = crypto.randomUUID()
-    const expiresAt = new Date(Date.now() + SESSION_MAX_AGE * 1000).toISOString()
+    const expiresAt = new Date(
+      Date.now() + SESSION_MAX_AGE * 1000,
+    ).toISOString()
 
-    await db.insert(sessions).values({ id: sessionId, userId, expiresAt, createdAt: now })
+    await db
+      .insert(sessions)
+      .values({ id: sessionId, userId, expiresAt, createdAt: now })
 
     setCookie(c, 'fluency_session', sessionId, {
       httpOnly: true,

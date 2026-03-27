@@ -11,6 +11,7 @@
 ## Session Storage
 
 Sessions are stored in Postgres, not signed JWTs. This enables:
+
 - Instant revocation on logout
 - No secret key rotation needed for session invalidation
 

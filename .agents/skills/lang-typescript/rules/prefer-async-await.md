@@ -13,20 +13,23 @@ Use async/await for asynchronous code. It reads top-to-bottom, handles errors na
 ```typescript
 // Bad - chained .then() is harder to read and debug
 function loadUserDashboard(userId: string) {
-  return db.query.users.findFirst({ where: eq(users.id, userId) })
-    .then(user => {
-      return db.query.organizations.findFirst({ where: eq(orgs.id, user.orgId) })
-        .then(org => {
-          return db.query.posts.findMany({ where: eq(posts.orgId, org.id) })
-            .then(posts => {
-              return { user, org, posts };
-            });
-        });
+  return db.query.users
+    .findFirst({ where: eq(users.id, userId) })
+    .then((user) => {
+      return db.query.organizations
+        .findFirst({ where: eq(orgs.id, user.orgId) })
+        .then((org) => {
+          return db.query.posts
+            .findMany({ where: eq(posts.orgId, org.id) })
+            .then((posts) => {
+              return { user, org, posts }
+            })
+        })
     })
-    .catch(error => {
-      console.error("Failed:", error);
-      throw error;
-    });
+    .catch((error) => {
+      console.error('Failed:', error)
+      throw error
+    })
 }
 ```
 
@@ -36,17 +39,17 @@ function loadUserDashboard(userId: string) {
 // Good - sequential when operations depend on each other
 async function getUser(userId: string) {
   try {
-    const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
-    if (!user) throw new NotFoundError("User not found");
+    const user = await db.query.users.findFirst({ where: eq(users.id, userId) })
+    if (!user) throw new NotFoundError('User not found')
 
     const org = await db.query.organizations.findFirst({
       where: eq(orgs.id, user.orgId),
-    });
+    })
 
-    return { user, org };
+    return { user, org }
   } catch (error) {
-    console.error("Failed to load user", { userId, error: error.message });
-    throw error;
+    console.error('Failed to load user', { userId, error: error.message })
+    throw error
   }
 }
 
@@ -56,20 +59,18 @@ async function loadDashboard(userId: string, orgId: string) {
     db.query.users.findFirst({ where: eq(users.id, userId) }),
     db.query.organizations.findFirst({ where: eq(orgs.id, orgId) }),
     db.query.posts.findMany({ where: eq(posts.orgId, orgId) }),
-  ]);
+  ])
 
-  return { user, org, posts };
+  return { user, org, posts }
 }
 
 // Good - allSettled when you need results even if some fail
 async function sendNotifications(userIds: string[]) {
-  const results = await Promise.allSettled(
-    userIds.map(id => notifyUser(id)),
-  );
+  const results = await Promise.allSettled(userIds.map((id) => notifyUser(id)))
 
-  const failures = results.filter(r => r.status === "rejected");
+  const failures = results.filter((r) => r.status === 'rejected')
   if (failures.length > 0) {
-    console.warn("Some notifications failed", { failureCount: failures.length });
+    console.warn('Some notifications failed', { failureCount: failures.length })
   }
 }
 ```

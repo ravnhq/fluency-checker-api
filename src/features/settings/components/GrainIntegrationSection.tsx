@@ -137,7 +137,7 @@ export function GrainIntegrationSection() {
             <Button
               onClick={handleSaveToken}
               disabled={!tokenChanged || !token || isUpdating}
-              size='lg'
+              size="lg"
             >
               {isUpdating ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

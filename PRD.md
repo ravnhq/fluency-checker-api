@@ -1,4 +1,5 @@
 # Meeting Audio English Assessment Tool
+
 ### Product Requirements Document
 
 ---
@@ -36,15 +37,18 @@ This is the first use case of what could become a broader platform for extractin
 ## 4. Requirements
 
 ### 4.1 Input
+
 - Accept a recording (video or audio) of an interview or meeting.
 - Accept a transcript of the recording alongside it.
 - Both the audio and transcript are used as the basis for the assessment.
 
 ### 4.2 Assessment Output
+
 - Produce a CEFR-aligned assessment (A1–C2) of the candidate's spoken English proficiency.
 - Cover at minimum: overall CEFR level, vocabulary range, grammatical accuracy, fluency and coherence, and pronunciation notes.
 - Output should be readable and actionable for a non-specialist — no linguistic jargon.
 - If multiple speakers are present, the assessment should focus on the candidate. Per-speaker breakdown is a stretch goal.
 
 ### 4.3 LLM Provider
+
 - The underlying model should be swappable so different providers can be tested and compared.

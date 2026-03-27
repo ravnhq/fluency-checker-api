@@ -12,6 +12,7 @@ type Props = {
 ```
 
 For hook-derived props, use `ReturnType<>`:
+
 ```tsx
 type Props = ReturnType<typeof useModelConfig>
 ```
@@ -19,6 +20,7 @@ type Props = ReturnType<typeof useModelConfig>
 ## Route Components
 
 Route pages use named function declarations with `createFileRoute`:
+
 ```tsx
 export const Route = createFileRoute('/')({ component: App })
 

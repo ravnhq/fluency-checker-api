@@ -70,6 +70,7 @@ function UserCard({ userId }: { userId: string }) {
 2. Only call hooks from React functions (components or custom hooks)
 
 **Why it matters:**
+
 - React relies on call order to track hook state
 - Conditional hooks break React's internal tracking
 - Results in cryptic bugs and stale state

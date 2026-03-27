@@ -14,24 +14,18 @@ Memoization has overhead. Don't add useMemo, useCallback, or React.memo without 
 // Bad - memoizing everything "just in case"
 function UserList({ users }: { users: User[] }) {
   // Unnecessary - simple filter is fast
-  const activeUsers = useMemo(
-    () => users.filter(u => u.active),
-    [users]
-  );
+  const activeUsers = useMemo(() => users.filter((u) => u.active), [users])
 
   // Unnecessary - no child with memo depends on this
-  const handleClick = useCallback(
-    (id: string) => selectUser(id),
-    [selectUser]
-  );
+  const handleClick = useCallback((id: string) => selectUser(id), [selectUser])
 
   // Unnecessary - renders same content
   const items = useMemo(
-    () => activeUsers.map(u => <UserCard key={u.id} user={u} />),
-    [activeUsers]
-  );
+    () => activeUsers.map((u) => <UserCard key={u.id} user={u} />),
+    [activeUsers],
+  )
 
-  return <div>{items}</div>;
+  return <div>{items}</div>
 }
 ```
 
@@ -40,19 +34,19 @@ function UserList({ users }: { users: User[] }) {
 ```tsx
 // Good - simple first
 function UserList({ users }: { users: User[] }) {
-  const activeUsers = users.filter(u => u.active);
+  const activeUsers = users.filter((u) => u.active)
 
   function handleClick(id: string) {
-    selectUser(id);
+    selectUser(id)
   }
 
   return (
     <div>
-      {activeUsers.map(user => (
+      {activeUsers.map((user) => (
         <UserCard key={user.id} user={user} onClick={handleClick} />
       ))}
     </div>
-  );
+  )
 }
 
 // Later, IF profiling shows performance issues:
@@ -69,6 +63,7 @@ function UserList({ users }: { users: User[] }) {
 - Measured performance problem
 
 **Why it matters:**
+
 - Memoization has memory and comparison overhead
 - Can make performance worse in simple cases
 - Obscures code with unnecessary complexity

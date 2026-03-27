@@ -45,10 +45,14 @@ export function useSettings() {
     onMutate: async (newData) => {
       await queryClient.cancelQueries({ queryKey: SETTINGS_KEY })
       const previous = queryClient.getQueryData<GrainSettings>(SETTINGS_KEY)
-      queryClient.setQueryData<GrainSettings>(SETTINGS_KEY, (old) => ({
-        ...old,
-        ...newData,
-      } as GrainSettings))
+      queryClient.setQueryData<GrainSettings>(
+        SETTINGS_KEY,
+        (old) =>
+          ({
+            ...old,
+            ...newData,
+          }) as GrainSettings,
+      )
       return { previous }
     },
     onError: (_err, _newData, context) => {
