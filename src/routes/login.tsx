@@ -69,19 +69,25 @@ function LoginPage() {
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15">
                 <Languages className="h-4 w-4" />
               </div>
-              <span className="text-sm text-white/90">CEFR-aligned scoring across 5 proficiency dimensions</span>
+              <span className="text-sm text-white/90">
+                CEFR-aligned scoring across 5 proficiency dimensions
+              </span>
             </li>
             <li className="flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15">
                 <BarChart3 className="h-4 w-4" />
               </div>
-              <span className="text-sm text-white/90">Automated assessments from interview recordings</span>
+              <span className="text-sm text-white/90">
+                Automated assessments from interview recordings
+              </span>
             </li>
             <li className="flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15">
                 <Users className="h-4 w-4" />
               </div>
-              <span className="text-sm text-white/90">Track candidate progress over time</span>
+              <span className="text-sm text-white/90">
+                Track candidate progress over time
+              </span>
             </li>
           </ul>
         </div>
@@ -94,7 +100,9 @@ function LoginPage() {
         <div className="w-full max-w-sm space-y-6">
           <div className="space-y-2">
             <h2 className="text-2xl font-bold text-zinc-900">Welcome back</h2>
-            <p className="text-sm text-zinc-500">Sign in to your account to continue</p>
+            <p className="text-sm text-zinc-500">
+              Sign in to your account to continue
+            </p>
           </div>
 
           <button
@@ -102,7 +110,11 @@ function LoginPage() {
             disabled={loading}
             className="flex w-full items-center justify-center gap-3 rounded-lg border border-zinc-200 bg-white px-4 py-3 text-sm font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-60"
           >
-            {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <GoogleIcon />}
+            {loading ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <GoogleIcon />
+            )}
             {loading ? 'Signing in…' : 'Sign in with Google'}
           </button>
 

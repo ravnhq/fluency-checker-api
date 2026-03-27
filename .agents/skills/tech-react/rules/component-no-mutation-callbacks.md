@@ -15,19 +15,19 @@ Do NOT use `onSuccess`, `onError`, or `onSettled` callbacks in TanStack Query mu
 const mutation = useMutation({
   mutationFn: async (data) => api.createUser(data),
   onSuccess: (data) => {
-    toast.success('User created!');
-    navigate(`/users/${data.id}`);
+    toast.success('User created!')
+    navigate(`/users/${data.id}`)
   },
   onError: (error) => {
-    toast.error(error.message);
+    toast.error(error.message)
   },
   onSettled: () => {
-    queryClient.invalidateQueries(['users']);
+    queryClient.invalidateQueries(['users'])
   },
-});
+})
 
 // Called without handling result
-mutation.mutate(formData);
+mutation.mutate(formData)
 ```
 
 **Correct (handle at call site):**
@@ -36,16 +36,16 @@ mutation.mutate(formData);
 // Good - handle everything at call site
 const mutation = useMutation({
   mutationFn: async (data) => api.createUser(data),
-});
+})
 
 async function handleSubmit(formData: FormData) {
   try {
-    const user = await mutation.mutateAsync(formData);
-    toast.success('User created!');
-    await queryClient.invalidateQueries(['users']);
-    navigate(`/users/${user.id}`);
+    const user = await mutation.mutateAsync(formData)
+    toast.success('User created!')
+    await queryClient.invalidateQueries(['users'])
+    navigate(`/users/${user.id}`)
   } catch (error) {
-    toast.error(error.message);
+    toast.error(error.message)
   }
 }
 ```
@@ -58,6 +58,7 @@ async function handleSubmit(formData: FormData) {
 - Easier to test and understand
 
 **Why it matters:**
+
 - Callbacks are deprecated in TanStack Query
 - Will be removed in v6
 - Call-site handling is clearer and more flexible

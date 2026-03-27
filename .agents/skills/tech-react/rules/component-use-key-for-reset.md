@@ -13,14 +13,14 @@ When you need to reset a component's internal state based on a prop change, use 
 ```tsx
 // Bad - effect to reset form when user changes
 function ProfileForm({ userId }: { userId: string }) {
-  const [formData, setFormData] = useState({ name: '', email: '' });
+  const [formData, setFormData] = useState({ name: '', email: '' })
 
   useEffect(() => {
     // Reset form when userId changes
-    setFormData({ name: '', email: '' });
-  }, [userId]);
+    setFormData({ name: '', email: '' })
+  }, [userId])
 
-  return <form>...</form>;
+  return <form>...</form>
 }
 ```
 
@@ -29,20 +29,21 @@ function ProfileForm({ userId }: { userId: string }) {
 ```tsx
 // Good - key causes React to remount the component
 function ProfilePage({ userId }: { userId: string }) {
-  return <ProfileForm userId={userId} key={userId} />;
+  return <ProfileForm userId={userId} key={userId} />
 }
 
 function ProfileForm({ userId }: { userId: string }) {
   // Fresh state on each userId - no effect needed!
-  const [formData, setFormData] = useState({ name: '', email: '' });
+  const [formData, setFormData] = useState({ name: '', email: '' })
 
-  return <form>...</form>;
+  return <form>...</form>
 }
 ```
 
 **How it works:**
 
 When the `key` changes, React:
+
 1. Unmounts the old component instance
 2. Mounts a new instance with fresh state
 
@@ -53,6 +54,7 @@ When the `key` changes, React:
 - Any component that should "start fresh" for different data
 
 **Why it matters:**
+
 - Simpler than effect-based reset
 - No risk of stale state during the effect cycle
 - Clearer intent - "new key = new component"

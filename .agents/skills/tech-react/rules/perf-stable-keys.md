@@ -12,9 +12,9 @@ List items need stable, unique keys. Never use array index as key unless the lis
 
 ```tsx
 // Bad - index as key
-{items.map((item, index) => (
-  <ListItem key={index} item={item} />
-))}
+{
+  items.map((item, index) => <ListItem key={index} item={item} />)
+}
 
 // Problems when items reorder:
 // 1. React can't track which item moved
@@ -27,14 +27,16 @@ List items need stable, unique keys. Never use array index as key unless the lis
 
 ```tsx
 // Good - unique ID as key
-{items.map(item => (
-  <ListItem key={item.id} item={item} />
-))}
+{
+  items.map((item) => <ListItem key={item.id} item={item} />)
+}
 
 // Good - composite key when no single ID
-{posts.map(post => (
-  <PostRow key={`${post.date}-${post.userId}`} post={post} />
-))}
+{
+  posts.map((post) => (
+    <PostRow key={`${post.date}-${post.userId}`} post={post} />
+  ))
+}
 ```
 
 **When index key is acceptable:**
@@ -51,6 +53,7 @@ List items need stable, unique keys. Never use array index as key unless the lis
 - Form values jump between rows
 
 **Why it matters:**
+
 - Keys tell React which items changed
 - Wrong keys cause incorrect DOM updates
 - Performance degrades with bad reconciliation

@@ -18,6 +18,7 @@ Use brand tokens for custom UI. Use shadcn tokens inside shadcn components.
 ## Dark Mode
 
 Three-state system:
+
 - `[data-theme="dark"]` — explicit dark
 - `[data-theme="light"]` — explicit light
 - No attribute — follows `prefers-color-scheme`
@@ -27,6 +28,7 @@ Both brand and shadcn tokens are overridden in dark mode.
 ## Custom CSS Classes
 
 Create a CSS class (not inline Tailwind) when:
+
 - The style involves complex visuals (gradients, multi-layer shadows, pseudo-elements)
 - The same combination appears 3+ times
 

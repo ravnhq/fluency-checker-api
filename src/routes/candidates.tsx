@@ -17,7 +17,8 @@ function CandidatesPage() {
         Candidate Profiles
       </h1>
       <p className="text-sm text-zinc-500 dark:text-zinc-400 text-center max-w-xs">
-        Coming soon — manage candidates, view assessment history, and track progress.
+        Coming soon — manage candidates, view assessment history, and track
+        progress.
       </p>
     </div>
   )

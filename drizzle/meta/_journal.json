@@ -15,6 +15,13 @@
       "when": 1773930065390,
       "tag": "0001_careful_hairball",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1774303283745,
+      "tag": "0002_dizzy_nicolaos",
+      "breakpoints": true
     }
   ]
 }

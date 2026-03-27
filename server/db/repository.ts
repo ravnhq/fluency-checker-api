@@ -15,6 +15,7 @@ interface InsertAssessment {
   recordingFileName: string
   hasTranscript: boolean
   sourceType?: string
+  recordingR2Key?: string
 }
 
 interface ListFilters {
@@ -36,7 +37,18 @@ export async function insertAssessment(data: InsertAssessment): Promise<void> {
     recordingFileName: data.recordingFileName,
     hasTranscript: data.hasTranscript,
     sourceType: data.sourceType ?? 'upload',
+    recordingR2Key: data.recordingR2Key ?? null,
   })
+}
+
+export async function setAssessmentR2Key(
+  id: string,
+  recordingR2Key: string,
+): Promise<void> {
+  await db
+    .update(assessments)
+    .set({ recordingR2Key })
+    .where(eq(assessments.id, id))
 }
 
 export async function completeAssessment(
@@ -49,10 +61,7 @@ export async function completeAssessment(
     .where(eq(assessments.id, id))
 }
 
-export async function failAssessment(
-  id: string,
-  error: string,
-): Promise<void> {
+export async function failAssessment(id: string, error: string): Promise<void> {
   await db
     .update(assessments)
     .set({ status: 'failed', error })

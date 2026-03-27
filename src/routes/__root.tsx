@@ -1,4 +1,8 @@
-import { Outlet, createRootRouteWithContext, useRouter } from '@tanstack/react-router'
+import {
+  Outlet,
+  createRootRouteWithContext,
+  useRouter,
+} from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 import { useQuery } from '@tanstack/react-query'
@@ -10,7 +14,14 @@ import '../styles.css'
 async function fetchMe() {
   try {
     const res = await fetch('/api/me')
-    return res.ok ? ((await res.json()) as { id: string; email: string; name: string; avatarUrl: string | null }) : null
+    return res.ok
+      ? ((await res.json()) as {
+          id: string
+          email: string
+          name: string
+          avatarUrl: string | null
+        })
+      : null
   } catch {
     return null
   }
@@ -36,8 +47,12 @@ function RootError({ error }: { error: unknown }) {
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex items-center justify-center p-4">
       <div className="text-center space-y-4 max-w-sm">
-        <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">Something went wrong</p>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400 font-mono">{message}</p>
+        <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          Something went wrong
+        </p>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400 font-mono">
+          {message}
+        </p>
         <button
           onClick={() => window.location.replace('/login')}
           className="text-sm text-indigo-600 hover:underline"
@@ -79,7 +94,9 @@ function RootComponent() {
       )}
       <TanStackDevtools
         config={{ position: 'bottom-right' }}
-        plugins={[{ name: 'TanStack Router', render: <TanStackRouterDevtoolsPanel /> }]}
+        plugins={[
+          { name: 'TanStack Router', render: <TanStackRouterDevtoolsPanel /> },
+        ]}
       />
     </>
   )

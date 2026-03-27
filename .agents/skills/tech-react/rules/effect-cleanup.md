@@ -15,18 +15,18 @@ Effects that subscribe to external systems must clean up to prevent memory leaks
 useEffect(() => {
   const handler = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
-      onClose();
+      onClose()
     }
-  };
-  window.addEventListener('keydown', handler);
+  }
+  window.addEventListener('keydown', handler)
   // Never cleaned up - handler accumulates on every render!
-}, [onClose]);
+}, [onClose])
 
 // Bad - subscription without cleanup
 useEffect(() => {
-  const subscription = dataSource.subscribe(setData);
+  const subscription = dataSource.subscribe(setData)
   // Subscription never canceled!
-}, []);
+}, [])
 ```
 
 **Correct (with cleanup):**
@@ -36,39 +36,39 @@ useEffect(() => {
 useEffect(() => {
   const handler = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
-      onClose();
+      onClose()
     }
-  };
-  window.addEventListener('keydown', handler);
+  }
+  window.addEventListener('keydown', handler)
 
   // Cleanup runs before next effect and on unmount
   return () => {
-    window.removeEventListener('keydown', handler);
-  };
-}, [onClose]);
+    window.removeEventListener('keydown', handler)
+  }
+}, [onClose])
 
 // Good - cancel subscription
 useEffect(() => {
-  const subscription = dataSource.subscribe(setData);
+  const subscription = dataSource.subscribe(setData)
 
   return () => {
-    subscription.unsubscribe();
-  };
-}, []);
+    subscription.unsubscribe()
+  }
+}, [])
 
 // Good - abort fetch on cleanup
 useEffect(() => {
-  const controller = new AbortController();
+  const controller = new AbortController()
 
   fetch(url, { signal: controller.signal })
-    .then(res => res.json())
+    .then((res) => res.json())
     .then(setData)
-    .catch(err => {
-      if (err.name !== 'AbortError') throw err;
-    });
+    .catch((err) => {
+      if (err.name !== 'AbortError') throw err
+    })
 
-  return () => controller.abort();
-}, [url]);
+  return () => controller.abort()
+}, [url])
 ```
 
 **Things that need cleanup:**
@@ -79,6 +79,7 @@ useEffect(() => {
 - Fetch requests (AbortController)
 
 **Why it matters:**
+
 - Memory leaks crash the application over time
 - Multiple listeners cause duplicate actions
 - Stale closures update wrong state

@@ -2,22 +2,22 @@
 
 api:
   debug-mode:
-    description: "SSE debug logging — opt-in, timestamped, via dbg() helper"
+    description: 'SSE debug logging — opt-in, timestamped, via dbg() helper'
   provider-branching:
-    description: "Inline if/else for google vs openai — extract at 3+ providers"
+    description: 'Inline if/else for google vs openai — extract at 3+ providers'
   sse-event-format:
-    description: "JSON-in-data SSE events with stage field, no named event types"
+    description: 'JSON-in-data SSE events with stage field, no named event types'
   temp-file-lifecycle:
-    description: "UUID temp files with try/finally cleanup and logged warnings"
+    description: 'UUID temp files with try/finally cleanup and logged warnings'
 
 css:
   theming:
-    description: "Brand + shadcn color tokens, three-state dark mode, Tailwind v4 setup"
+    description: 'Brand + shadcn color tokens, three-state dark mode, Tailwind v4 setup'
 
 global:
   shared-config:
-    description: "Model catalog as single source, localStorage validation, path aliases"
+    description: 'Model catalog as single source, localStorage validation, path aliases'
 
 react:
   component-patterns:
-    description: "Props typing, route components, state colocation, component organization"
+    description: 'Props typing, route components, state colocation, component organization'

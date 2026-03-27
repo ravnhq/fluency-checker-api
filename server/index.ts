@@ -12,13 +12,15 @@ import assessRoute from './routes/assess'
 import assessmentsRoute from './routes/assessments'
 import settingsRoute from './routes/settings'
 import grainRoute from './routes/grain'
+import modelsRoute from './routes/models'
+import uploadRoute from './routes/upload'
 
 const app = new Hono<HonoEnv>()
 
 const CORS_ORIGIN = process.env.CORS_ORIGIN ?? 'http://localhost:8081'
 app.use('/api/*', logger())
 app.use('/api/*', cors({ origin: CORS_ORIGIN, credentials: true }))
-app.use('/api/*', bodyLimit({ maxSize: 250 * 1024 * 1024 })) // 250 MB
+app.use('/api/*', bodyLimit({ maxSize: 5 * 1024 * 1024 })) // 5 MB — large files go direct to R2
 
 // Public endpoints — registered before the session guard
 app.get('/api/health', (c) => c.json({ ok: true }))
@@ -35,6 +37,8 @@ app.route('/api', assessRoute)
 app.route('/api', assessmentsRoute)
 app.route('/api', settingsRoute)
 app.route('/api', grainRoute)
+app.route('/api', modelsRoute)
+app.route('/api', uploadRoute)
 
 app.onError((err, c) => {
   if (err instanceof HTTPException) {

@@ -94,7 +94,12 @@ export function AssessmentDetail({
               </h3>
               <div className="space-y-3">
                 {Object.entries(result.scores).map(([key, dim]) => (
-                  <ScoreBar key={key} label={key} score={dim.score} level={dim.level} />
+                  <ScoreBar
+                    key={key}
+                    label={key}
+                    score={dim.score}
+                    level={dim.level}
+                  />
                 ))}
               </div>
             </div>
@@ -140,7 +145,9 @@ export function AssessmentDetail({
                 : 'Assessment could not be completed.'}
             </p>
             {assessment.error && (
-              <p className="text-xs text-red-600 dark:text-red-400 mt-2">{assessment.error}</p>
+              <p className="text-xs text-red-600 dark:text-red-400 mt-2">
+                {assessment.error}
+              </p>
             )}
           </div>
         )}
@@ -167,7 +174,9 @@ export function AssessmentDetail({
               )}
             >
               <span>
-                {assessment.recording.hasTranscript ? 'Transcript attached' : 'No transcript'}
+                {assessment.recording.hasTranscript
+                  ? 'Transcript attached'
+                  : 'No transcript'}
               </span>
             </div>
           </div>

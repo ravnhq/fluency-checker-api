@@ -34,6 +34,7 @@ export const assessments = pgTable('assessments', {
   resultJson: text('result_json'),
   error: text('error'),
   sourceType: text('source_type').notNull().default('upload'),
+  recordingR2Key: text('recording_r2_key'),
 })
 
 export const settings = pgTable(

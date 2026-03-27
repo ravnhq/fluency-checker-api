@@ -12,26 +12,26 @@ Type assertions (`as`) tell TypeScript "trust me" - but you might be wrong. Pref
 
 ```typescript
 // Assuming API returns what you expect
-const user = (await fetchUser()) as User;
-user.email.toLowerCase(); // Crashes if email is null
+const user = (await fetchUser()) as User
+user.email.toLowerCase() // Crashes if email is null
 
 // Forcing incompatible types
-const config = rawConfig as AppConfig;
+const config = rawConfig as AppConfig
 ```
 
 **Correct:**
 
 ```typescript
 // Runtime validation with Zod
-import { z } from 'zod';
+import { z } from 'zod'
 
 const UserSchema = z.object({
   id: z.string(),
   email: z.string().email(),
   name: z.string(),
-});
+})
 
-const user = UserSchema.parse(await fetchUser());
+const user = UserSchema.parse(await fetchUser())
 // Now TypeScript AND runtime guarantee the shape
 
 // Or use type guards
@@ -41,7 +41,7 @@ function isUser(data: unknown): data is User {
     data !== null &&
     'email' in data &&
     typeof data.email === 'string'
-  );
+  )
 }
 ```
 
