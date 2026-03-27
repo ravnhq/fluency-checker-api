@@ -72,13 +72,14 @@ async function callLLM(
   const { text, usage } = await generateText({
     model: llmModel,
     messages: [
+      { role: 'system', content: systemPrompt },
       {
         role: 'user',
         content: [
           { type: 'file', data: audioBytes, mediaType: 'audio/mpeg' },
           {
             type: 'text',
-            text: `Transcript:\n${transcript}\n\n${systemPrompt}`,
+            text: `Transcript:\n${transcript}`,
           },
         ],
       },

@@ -75,6 +75,9 @@ export interface AssessmentResult {
     coherence: DimensionScore
     pronunciation: DimensionScore
     accent: DimensionScore
+    interaction?: DimensionScore
+    pragmatics?: DimensionScore
+    taskAchievement?: DimensionScore
   }
   summary: string
 }
