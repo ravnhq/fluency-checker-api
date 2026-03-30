@@ -1,201 +1,122 @@
-Welcome to your new TanStack Start app!
+# Fluency Checker
 
-# Getting Started
+An AI-powered English fluency assessment tool for technical interviews. Upload or stream a recording, and the app produces a CEFR-aligned report covering vocabulary, grammar, fluency, coherence, pronunciation, and accent.
 
-To run this application:
+## Stack
+
+| Layer | Tech |
+|---|---|
+| Frontend | React 19, TanStack Router, TanStack Query, shadcn/ui, Tailwind v4 |
+| Backend | Hono on Node.js (`@hono/node-server`) |
+| Database | PostgreSQL via Drizzle ORM |
+| AI | OpenRouter (Gemini, GPT-4o audio models) |
+| Storage | Cloudflare R2 (S3-compatible) |
+| Auth | Google OAuth via `@hono/oauth-providers` |
+
+## Getting Started
 
 ```bash
 pnpm install
-pnpm dev
+cp .env.example .env   # fill in the required env vars (see below)
+pnpm dev               # starts Vite (port 8081) + Hono API (port 8082) concurrently
 ```
 
-# Building For Production
+### Required environment variables
 
-To build this application for production:
+| Variable | Description |
+|---|---|
+| `OPENROUTER_API_KEY` | OpenRouter API key for LLM access |
+| `R2_ACCOUNT_ID` | Cloudflare R2 account ID |
+| `R2_ACCESS_KEY_ID` | R2 access key |
+| `R2_SECRET_ACCESS_KEY` | R2 secret key |
+| `R2_BUCKET` | R2 bucket name |
+| `GOOGLE_CLIENT_ID` | Google OAuth client ID |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret |
+
+## Scripts
 
 ```bash
-pnpm build
+pnpm dev          # frontend + API (concurrent)
+pnpm dev:ui       # Vite only
+pnpm dev:api      # Hono API only
+pnpm build        # production build
+pnpm test         # run all tests (single pass)
+pnpm test:watch   # run tests in watch mode
+pnpm test:db      # start Docker Postgres + run migrations
+pnpm lint         # ESLint
+pnpm format       # Prettier check
+pnpm check        # Prettier write + ESLint fix
+pnpm db:generate  # generate Drizzle migrations
+pnpm db:migrate   # run migrations against DATABASE_URL
+pnpm db:studio    # open Drizzle Studio
 ```
+
+## Architecture
+
+Two processes, one repo:
+
+```
+src/
+├── frontend/          # React app (Vite)
+│   ├── routes/        # TanStack Router file-based routes
+│   ├── features/      # Feature modules (assessments, etc.)
+│   ├── components/    # Shared UI components (shadcn)
+│   └── main.tsx
+└── server/            # Hono API
+    ├── config/        # env.ts — centralised process.env reads
+    ├── types/         # HonoEnv, SessionUser
+    ├── middleware/     # session guard, error handler
+    ├── services/      # Pure business logic (no Hono Context)
+    ├── handlers/      # Context-aware request handlers
+    ├── routes/        # Wiring only — registers handlers on Hono app
+    └── db/            # Drizzle schema, repository, migrations
+```
+
+The clean `services/` → `handlers/` → `routes/` separation keeps business logic free of HTTP context, which makes it directly testable.
 
 ## Testing
 
-This project uses [Vitest](https://vitest.dev/) for testing. You can run the tests with:
+Tests use a real PostgreSQL database in Docker — no mocking.
+
+### Prerequisites
+
+Docker must be running. The test suite starts the container automatically.
+
+### Run tests
 
 ```bash
 pnpm test
 ```
 
-## Styling
+On first run, the global setup will:
+1. Start `docker compose up -d`
+2. Create a `fluency_test` database
+3. Run all Drizzle migrations against it
 
-This project uses [Tailwind CSS](https://tailwindcss.com/) for styling.
+Subsequent runs skip Docker startup if the container is already running.
 
-### Removing Tailwind CSS
+### Test structure
 
-If you prefer not to use Tailwind CSS:
+| Layer | File |
+|---|---|
+| Pure functions | `services/grain.test.ts`, `services/assessment.test.ts`, `services/prompt.test.ts` |
+| Validators | `lib/validation.test.ts` |
+| Repository (real DB) | `db/repository.test.ts` |
+| Handlers (real DB) | `handlers/me.test.ts`, `handlers/assessments.test.ts`, `handlers/models.test.ts`, `handlers/upload.test.ts` |
 
-1. Remove the demo pages in `src/routes/demo/`
-2. Replace the Tailwind import in `src/styles.css` with your own styles
-3. Remove `tailwindcss()` from the plugins array in `vite.config.ts`
-4. Uninstall the packages: `pnpm add @tailwindcss/vite tailwindcss --dev`
+Each DB test calls `cleanDb()` in `beforeEach` to truncate all tables, then seeds the required fixtures. Tests are isolated and can run in any order.
 
-## Linting & Formatting
+### Test infrastructure files
 
-This project uses [eslint](https://eslint.org/) and [prettier](https://prettier.io/) for linting and formatting. Eslint is configured using [tanstack/eslint-config](https://tanstack.com/config/latest/docs/eslint). The following scripts are available:
+- `vitest.config.ts` — vitest config; `singleFork: true` keeps all tests in one process sharing the DB pool
+- `src/server/test/global-setup.ts` — Docker + DB creation + migrations (runs once)
+- `src/server/test/helpers.ts` — `cleanDb()` and `seedUser()` utilities
+
+## Database
+
+Migrations live in `drizzle/`. To generate a new migration after changing `src/server/db/schema.ts`:
 
 ```bash
-pnpm lint
-pnpm format
-pnpm check
+pnpm db:generate
+pnpm db:migrate
 ```
-
-## Routing
-
-This project uses [TanStack Router](https://tanstack.com/router) with file-based routing. Routes are managed as files in `src/routes`.
-
-### Adding A Route
-
-To add a new route to your application just add a new file in the `./src/routes` directory.
-
-TanStack will automatically generate the content of the route file for you.
-
-Now that you have two routes you can use a `Link` component to navigate between them.
-
-### Adding Links
-
-To use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.
-
-```tsx
-import { Link } from '@tanstack/react-router'
-```
-
-Then anywhere in your JSX you can use it like so:
-
-```tsx
-<Link to="/about">About</Link>
-```
-
-This will create a link that will navigate to the `/about` route.
-
-More information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).
-
-### Using A Layout
-
-In the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you render `{children}` in the `shellComponent`.
-
-Here is an example layout that includes a header:
-
-```tsx
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
-
-export const Route = createRootRoute({
-  head: () => ({
-    meta: [
-      { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'My App' },
-    ],
-  }),
-  shellComponent: ({ children }) => (
-    <html lang="en">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        <header>
-          <nav>
-            <Link to="/">Home</Link>
-            <Link to="/about">About</Link>
-          </nav>
-        </header>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  ),
-})
-```
-
-More information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).
-
-## Server Functions
-
-TanStack Start provides server functions that allow you to write server-side code that seamlessly integrates with your client components.
-
-```tsx
-import { createServerFn } from '@tanstack/react-start'
-
-const getServerTime = createServerFn({
-  method: 'GET',
-}).handler(async () => {
-  return new Date().toISOString()
-})
-
-// Use in a component
-function MyComponent() {
-  const [time, setTime] = useState('')
-
-  useEffect(() => {
-    getServerTime().then(setTime)
-  }, [])
-
-  return <div>Server time: {time}</div>
-}
-```
-
-## API Routes
-
-You can create API routes by using the `server` property in your route definitions:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-import { json } from '@tanstack/react-start'
-
-export const Route = createFileRoute('/api/hello')({
-  server: {
-    handlers: {
-      GET: () => json({ message: 'Hello, World!' }),
-    },
-  },
-})
-```
-
-## Data Fetching
-
-There are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.
-
-For example:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-
-export const Route = createFileRoute('/people')({
-  loader: async () => {
-    const response = await fetch('https://swapi.dev/api/people')
-    return response.json()
-  },
-  component: PeopleComponent,
-})
-
-function PeopleComponent() {
-  const data = Route.useLoaderData()
-  return (
-    <ul>
-      {data.results.map((person) => (
-        <li key={person.name}>{person.name}</li>
-      ))}
-    </ul>
-  )
-}
-```
-
-Loaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).
-
-# Demo files
-
-Files prefixed with `demo` can be safely deleted. They are there to provide a starting point for you to play around with the features you've installed.
-
-# Learn More
-
-You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
-
-For TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).
