@@ -42,11 +42,8 @@ export function validateAssessForm(formData: FormData): AssessFormData {
 const AssessR2FormSchema = z.object({
   objectKey: z.string().min(1),
   originalFileName: z.string().min(1),
-  contentType: z
-    .string()
-    .refine((t) => t.startsWith('audio/') || t.startsWith('video/'), {
-      message: 'contentType must be audio/* or video/*',
-    }),
+  // contentType is now server-authoritative (taken from the upload intent)
+  contentType: z.string().optional(),
   transcript: z.string().trim().min(1, 'No transcript provided'),
   model: z.string().min(1),
   candidateName: z.string().default(''),

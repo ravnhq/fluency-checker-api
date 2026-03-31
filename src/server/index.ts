@@ -6,7 +6,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { logger } from 'hono/logger'
 import fs from 'node:fs'
 import path from 'node:path'
-import { env } from './config/env'
+import { env, validateEnv } from './config/env'
 import type { HonoEnv } from './types/index'
 import { requireSession } from './middleware/session'
 import { errorHandler } from './middleware/errorHandler'
@@ -56,6 +56,8 @@ if (isProduction) {
 }
 
 app.onError(errorHandler)
+
+validateEnv()
 
 const port = Number(env.PORT)
 const server = serve({ fetch: app.fetch, port }, () => {

@@ -6,7 +6,7 @@ import {
   validateAssessR2Form,
   validateGrainAssess,
 } from '../lib/validation'
-import { insertAssessment } from '../db/repository'
+import { insertAssessment, consumeUploadIntent } from '../db/repository'
 import { dbg } from '../lib/sse'
 import { getGrainToken, GRAIN_API_BASE, GRAIN_API_VERSION } from '../services/grain'
 import {
@@ -97,12 +97,21 @@ export async function handleAssess(c: Context<HonoEnv>): Promise<Response> {
     const {
       objectKey,
       originalFileName,
-      contentType: fileContentType,
       transcript,
       model,
       candidateName,
       debug,
     } = validateAssessR2Form(body)
+
+    // Verify the upload was issued to this user and has not been consumed yet
+    const intent = await consumeUploadIntent(objectKey, user.id)
+    if (!intent) {
+      return c.json(
+        { error: 'Invalid or expired upload — request a new upload URL' },
+        403,
+      )
+    }
+    const fileContentType = intent.contentType
 
     console.log(
       `[assess] model=${model} source=r2 key=${objectKey} debug=${debug}`,

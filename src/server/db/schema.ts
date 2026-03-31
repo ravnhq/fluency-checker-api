@@ -1,4 +1,4 @@
-import { pgTable, text, boolean, primaryKey } from 'drizzle-orm/pg-core'
+import { pgTable, text, boolean, primaryKey, integer } from 'drizzle-orm/pg-core'
 
 export const users = pgTable('users', {
   id: text('id').primaryKey(), // Google sub claim
@@ -35,6 +35,19 @@ export const assessments = pgTable('assessments', {
   error: text('error'),
   sourceType: text('source_type').notNull().default('upload'),
   recordingR2Key: text('recording_r2_key'),
+})
+
+export const uploadIntents = pgTable('upload_intents', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  objectKey: text('object_key').notNull().unique(),
+  contentType: text('content_type').notNull(),
+  fileSize: integer('file_size').notNull(),
+  expiresAt: text('expires_at').notNull(), // ISO-8601
+  createdAt: text('created_at').notNull(),
+  usedAt: text('used_at'), // NULL until /assess consumes it
 })
 
 export const settings = pgTable(

@@ -33,10 +33,6 @@ describe('validateAssessR2Form', () => {
     }
   })
 
-  it('throws 400 for invalid contentType', () => {
-    const body = { ...valid, contentType: 'text/plain' }
-    expect(() => validateAssessR2Form(body)).toThrow(HTTPException)
-  })
 
   it('throws 400 for empty transcript', () => {
     const body = { ...valid, transcript: '   ' }

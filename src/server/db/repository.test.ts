@@ -8,6 +8,8 @@ import {
   failAssessment,
   deleteAssessment,
   getSetting,
+  createUploadIntent,
+  consumeUploadIntent,
   setSetting,
   getSettings,
 } from './repository'
@@ -151,5 +153,49 @@ describe('getSetting / setSetting / getSettings', () => {
     await setSetting('lang', 'en', 'test-user-1')
     const map = await getSettings(['theme', 'lang', 'missing'], 'test-user-1')
     expect(map).toEqual({ theme: 'dark', lang: 'en', missing: null })
+  })
+})
+
+describe('createUploadIntent / consumeUploadIntent', () => {
+  const FUTURE = new Date(Date.now() + 900_000).toISOString()
+  const PAST = new Date(Date.now() - 1000).toISOString()
+
+  const BASE_INTENT = {
+    id: 'intent-1',
+    userId: 'test-user-1',
+    objectKey: 'recordings/test-user-1/uuid/file.mp4',
+    contentType: 'video/mp4',
+    fileSize: 1024,
+    expiresAt: FUTURE,
+  }
+
+  it('consume returns stored metadata and marks as used', async () => {
+    await createUploadIntent(BASE_INTENT)
+    const result = await consumeUploadIntent(BASE_INTENT.objectKey, 'test-user-1')
+    expect(result).toEqual({ contentType: 'video/mp4', fileSize: 1024 })
+  })
+
+  it('returns null when objectKey not found', async () => {
+    const result = await consumeUploadIntent('recordings/missing/key.mp4', 'test-user-1')
+    expect(result).toBeNull()
+  })
+
+  it('returns null when userId does not match (isolation)', async () => {
+    await createUploadIntent(BASE_INTENT)
+    const result = await consumeUploadIntent(BASE_INTENT.objectKey, 'other-user')
+    expect(result).toBeNull()
+  })
+
+  it('returns null when intent has expired', async () => {
+    await createUploadIntent({ ...BASE_INTENT, expiresAt: PAST })
+    const result = await consumeUploadIntent(BASE_INTENT.objectKey, 'test-user-1')
+    expect(result).toBeNull()
+  })
+
+  it('returns null when already consumed (idempotency)', async () => {
+    await createUploadIntent(BASE_INTENT)
+    await consumeUploadIntent(BASE_INTENT.objectKey, 'test-user-1') // first call succeeds
+    const second = await consumeUploadIntent(BASE_INTENT.objectKey, 'test-user-1')
+    expect(second).toBeNull()
   })
 })
