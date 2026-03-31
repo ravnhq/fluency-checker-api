@@ -1,5 +1,5 @@
 import { db } from '../db/index'
-import { settings, assessments, sessions, users } from '../db/schema'
+import { settings, assessments, sessions, users, uploadIntents } from '../db/schema'
 
 export const TEST_USER = {
   id: 'test-user-1',
@@ -12,6 +12,7 @@ export const TEST_USER = {
 /** Truncate all tables in FK-safe order between tests */
 export async function cleanDb() {
   await db.delete(settings)
+  await db.delete(uploadIntents)
   await db.delete(assessments)
   await db.delete(sessions)
   await db.delete(users)

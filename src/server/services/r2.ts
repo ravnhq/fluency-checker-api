@@ -2,6 +2,7 @@ import {
   S3Client,
   PutObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import type { Readable } from 'node:stream'
@@ -16,17 +17,43 @@ const s3 = new S3Client({
   },
 })
 
-/** Generate a presigned PUT URL for browser-direct uploads (1 hour expiry). */
+/** Generate a presigned PUT URL for browser-direct uploads (15 min expiry). */
 export async function createUploadUrl(
   key: string,
   contentType: string,
+  expiresIn = 900,
 ): Promise<string> {
   const command = new PutObjectCommand({
     Bucket: env.R2_BUCKET,
     Key: key,
     ContentType: contentType,
   })
-  return getSignedUrl(s3, command, { expiresIn: 3600 })
+  return getSignedUrl(s3, command, { expiresIn })
+}
+
+/** Check if an object exists and return its metadata. Returns null on 404. */
+export async function headObject(
+  key: string,
+): Promise<{ contentType: string; contentLength: number } | null> {
+  try {
+    const command = new HeadObjectCommand({ Bucket: env.R2_BUCKET, Key: key })
+    const res = await s3.send(command)
+    return {
+      contentType: res.ContentType ?? '',
+      contentLength: res.ContentLength ?? 0,
+    }
+  } catch (err: unknown) {
+    if (
+      err instanceof Error &&
+      ('$metadata' in err
+        ? (err as { $metadata?: { httpStatusCode?: number } }).$metadata
+            ?.httpStatusCode === 404
+        : err.name === 'NoSuchKey' || err.name === 'NotFound')
+    ) {
+      return null
+    }
+    throw err
+  }
 }
 
 /** Stream an object from R2 (not buffered — returns a Node.js Readable). */

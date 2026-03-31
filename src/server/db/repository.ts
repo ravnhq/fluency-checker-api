@@ -1,6 +1,6 @@
-import { eq, like, desc, sql, inArray, and } from 'drizzle-orm'
+import { eq, like, desc, sql, inArray, and, gt, isNull } from 'drizzle-orm'
 import { db } from './index'
-import { assessments, settings } from './schema'
+import { assessments, settings, uploadIntents } from './schema'
 import type {
   Assessment,
   AssessmentResult,
@@ -175,6 +175,56 @@ export async function deleteSetting(
   await db
     .delete(settings)
     .where(and(eq(settings.userId, userId), eq(settings.key, key)))
+}
+
+// ── Upload Intent CRUD ──────────────────────────────────────────────
+
+export async function createUploadIntent(data: {
+  id: string
+  userId: string
+  objectKey: string
+  contentType: string
+  fileSize: number
+  expiresAt: string
+}): Promise<void> {
+  await db.insert(uploadIntents).values({
+    id: data.id,
+    userId: data.userId,
+    objectKey: data.objectKey,
+    contentType: data.contentType,
+    fileSize: data.fileSize,
+    expiresAt: data.expiresAt,
+    createdAt: new Date().toISOString(),
+    usedAt: null,
+  })
+}
+
+/**
+ * Atomically marks an upload intent as used and returns its stored metadata.
+ * Returns null if the intent is not found, belongs to a different user,
+ * has expired, or has already been consumed.
+ */
+export async function consumeUploadIntent(
+  objectKey: string,
+  userId: string,
+): Promise<{ contentType: string; fileSize: number } | null> {
+  const now = new Date().toISOString()
+  const rows = await db
+    .update(uploadIntents)
+    .set({ usedAt: now })
+    .where(
+      and(
+        eq(uploadIntents.objectKey, objectKey),
+        eq(uploadIntents.userId, userId),
+        gt(uploadIntents.expiresAt, now),
+        isNull(uploadIntents.usedAt),
+      ),
+    )
+    .returning({
+      contentType: uploadIntents.contentType,
+      fileSize: uploadIntents.fileSize,
+    })
+  return rows[0] ?? null
 }
 
 // ── Assessment helpers ──────────────────────────────────────────────
