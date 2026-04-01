@@ -3,7 +3,7 @@ import { createOpenRouter } from '@openrouter/ai-sdk-provider'
 import { formatBytes } from '../../frontend/lib/format'
 import { buildSystemPrompt } from './prompt'
 import { extractAudioFromVideo, extractAudioFromR2 } from './audio'
-import { putObject } from './r2'
+import { putObject, deleteObject } from './r2'
 import { dbg } from '../lib/sse'
 import {
   setAssessmentR2Key,
@@ -119,6 +119,10 @@ export async function runR2Assessment(
 
     await stream.writeSSE({ data: JSON.stringify({ stage: 'assessing' }) })
     const text = await callLLM(model, audioBytes, transcript, candidateName, log)
+
+    await deleteObject(objectKey).catch((e: Error) =>
+      console.warn(`[cleanup] failed to delete R2 object ${objectKey}:`, e.message),
+    )
 
     const assessment = extractJSON(text)
     await completeAssessment(assessmentId, JSON.stringify(assessment))
@@ -247,6 +251,10 @@ export async function runGrainAssessment(
 
     await stream.writeSSE({ data: JSON.stringify({ stage: 'assessing' }) })
     const text = await callLLM(model, audioBytes, transcript, candidateName, log)
+
+    await deleteObject(r2Key).catch((e: Error) =>
+      console.warn(`[cleanup] failed to delete R2 object ${r2Key}:`, e.message),
+    )
 
     const assessment = extractJSON(text)
     await completeAssessment(assessmentId, JSON.stringify(assessment))

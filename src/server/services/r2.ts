@@ -3,6 +3,7 @@ import {
   PutObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  DeleteObjectCommand,
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import type { Readable } from 'node:stream'
@@ -75,5 +76,11 @@ export async function putObject(
     Body: body,
     ContentType: contentType,
   })
+  await s3.send(command)
+}
+
+/** Delete an object from R2. */
+export async function deleteObject(key: string): Promise<void> {
+  const command = new DeleteObjectCommand({ Bucket: env.R2_BUCKET, Key: key })
   await s3.send(command)
 }
