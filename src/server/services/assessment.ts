@@ -3,7 +3,7 @@ import { createOpenRouter } from '@openrouter/ai-sdk-provider'
 import { formatBytes } from '../../frontend/lib/format'
 import { buildSystemPrompt } from './prompt'
 import { extractAudioFromVideo, extractAudioFromR2 } from './audio'
-import { putObject } from './r2'
+import { putObject, deleteObject } from './r2'
 import { dbg } from '../lib/sse'
 import {
   setAssessmentR2Key,
@@ -17,6 +17,29 @@ import type { SSEStream } from '../lib/sse'
 const openrouter = createOpenRouter({
   apiKey: env.OPENROUTER_API_KEY,
 })
+
+const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
+
+/**
+ * Compute the overall CEFR level as the median of all dimension levels.
+ * With 9 dimensions the median is the 5th value when sorted.
+ * If any dimension is missing, it is skipped.
+ */
+export function computeOverallLevel(
+  scores: Record<string, { level: string } | undefined>,
+): string {
+  const levels = Object.values(scores)
+    .filter((s): s is { level: string } => s != null && typeof s.level === 'string')
+    .map((s) => CEFR_ORDER.indexOf(s.level as (typeof CEFR_ORDER)[number]))
+    .filter((i) => i !== -1)
+    .sort((a, b) => a - b)
+
+  if (levels.length === 0) return 'B1' // fallback
+  const mid = Math.floor(levels.length / 2)
+  // For even count, take the lower of the two middle values (conservative)
+  const medianIdx = levels.length % 2 === 1 ? levels[mid] : Math.min(levels[mid - 1], levels[mid])
+  return CEFR_ORDER[medianIdx!]!
+}
 
 /** Strip markdown code fences and extract JSON from LLM response text */
 export function extractJSON(text: string): unknown {
@@ -120,7 +143,13 @@ export async function runR2Assessment(
     await stream.writeSSE({ data: JSON.stringify({ stage: 'assessing' }) })
     const text = await callLLM(model, audioBytes, transcript, candidateName, log)
 
-    const assessment = extractJSON(text)
+    await deleteObject(objectKey).catch((e: Error) =>
+      console.warn(`[cleanup] failed to delete R2 object ${objectKey}:`, e.message),
+    )
+
+    const assessment = extractJSON(text) as Record<string, unknown>
+    const scores = assessment.scores as Record<string, { level: string } | undefined>
+    assessment.overallLevel = computeOverallLevel(scores)
     await completeAssessment(assessmentId, JSON.stringify(assessment))
 
     await stream.writeSSE({
@@ -169,7 +198,9 @@ export async function runMultipartAssessment(
     await stream.writeSSE({ data: JSON.stringify({ stage: 'assessing' }) })
     const text = await callLLM(model, audioBytes, transcript, candidateName, log)
 
-    const assessment = extractJSON(text)
+    const assessment = extractJSON(text) as Record<string, unknown>
+    const scores = assessment.scores as Record<string, { level: string } | undefined>
+    assessment.overallLevel = computeOverallLevel(scores)
     await completeAssessment(assessmentId, JSON.stringify(assessment))
 
     await stream.writeSSE({
@@ -248,7 +279,13 @@ export async function runGrainAssessment(
     await stream.writeSSE({ data: JSON.stringify({ stage: 'assessing' }) })
     const text = await callLLM(model, audioBytes, transcript, candidateName, log)
 
-    const assessment = extractJSON(text)
+    await deleteObject(r2Key).catch((e: Error) =>
+      console.warn(`[cleanup] failed to delete R2 object ${r2Key}:`, e.message),
+    )
+
+    const assessment = extractJSON(text) as Record<string, unknown>
+    const scores = assessment.scores as Record<string, { level: string } | undefined>
+    assessment.overallLevel = computeOverallLevel(scores)
     await completeAssessment(assessmentId, JSON.stringify(assessment))
 
     await stream.writeSSE({

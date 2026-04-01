@@ -56,31 +56,39 @@ export function AssessmentCard({ assessment, onClick }: AssessmentCardProps) {
         )}
       </div>
 
-      {assessment.result && (
-        <div className="flex gap-1 mb-3">
-          {Object.entries(assessment.result.scores).map(([key, dim]) => (
-            <div
-              key={key}
-              className="flex-1 h-1 rounded-full overflow-hidden bg-zinc-100 dark:bg-zinc-800"
-              title={`${key}: ${dim.score}/100`}
-            >
+      {assessment.result && (() => {
+        const dims = Object.values(assessment.result.scores)
+        const avg = Math.round(dims.reduce((sum, d) => sum + d.score, 0) / dims.length)
+        return (
+          <div className="mb-3 flex items-center gap-2">
+            <div className="flex-1 h-1.5 rounded-full overflow-hidden bg-zinc-100 dark:bg-zinc-800">
               <div
                 className={cn(
-                  'h-full rounded-full',
-                  dim.score >= 80
+                  'h-full rounded-full transition-all',
+                  avg >= 80
                     ? 'bg-teal-400 dark:bg-teal-500'
-                    : dim.score >= 60
+                    : avg >= 60
                       ? 'bg-indigo-400 dark:bg-indigo-500'
-                      : dim.score >= 40
+                      : avg >= 40
                         ? 'bg-amber-400 dark:bg-amber-500'
                         : 'bg-orange-400 dark:bg-orange-500',
                 )}
-                style={{ width: `${dim.score}%` }}
+                style={{ width: `${avg}%` }}
               />
             </div>
-          ))}
-        </div>
-      )}
+            <span className={cn(
+              'text-xs font-medium tabular-nums shrink-0',
+              avg >= 80
+                ? 'text-teal-600 dark:text-teal-400'
+                : avg >= 60
+                  ? 'text-indigo-600 dark:text-indigo-400'
+                  : avg >= 40
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : 'text-orange-600 dark:text-orange-400',
+            )}>{avg}/100</span>
+          </div>
+        )
+      })()}
 
       {isFailed && assessment.error && (
         <p className="text-xs text-red-600 dark:text-red-400 mb-3 line-clamp-2">
