@@ -3,7 +3,7 @@ import { createOpenRouter } from '@openrouter/ai-sdk-provider'
 import { formatBytes } from '../../frontend/lib/format'
 import { buildSystemPrompt } from './prompt'
 import { extractAudioFromVideo, extractAudioFromR2 } from './audio'
-import { putObject, deleteObject } from './r2'
+import { putObjectStream, deleteObject } from './r2'
 import { dbg } from '../lib/sse'
 import {
   setAssessmentR2Key,
@@ -262,17 +262,14 @@ export async function runGrainAssessment(
       )
     }
 
-    const downloadBuffer = await downloadRes.arrayBuffer()
     const downloadType = downloadRes.headers.get('content-type') ?? 'video/mp4'
-    await log(
-      `downloaded ${formatBytes(downloadBuffer.byteLength)} (${downloadType}) from Grain`,
-    )
+    if (!downloadRes.body) throw new Error('Grain download response has no body')
 
     const r2Key = `recordings/${assessmentId}/grain-${grainRecordingId}.mp4`
-    await log(`uploading to R2: ${r2Key}`)
-    await putObject(r2Key, Buffer.from(downloadBuffer), downloadType)
+    await log(`streaming Grain recording to R2: ${r2Key}`)
+    await putObjectStream(r2Key, downloadRes.body, downloadType)
     await setAssessmentR2Key(assessmentId, r2Key)
-    await log('uploaded to R2')
+    await log(`streamed to R2 (${downloadType})`)
 
     const audioBytes = await extractAudioFromR2(r2Key, downloadType, stream, log)
 

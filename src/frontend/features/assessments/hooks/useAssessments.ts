@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { Assessment } from '../types'
 import { parseSSEData } from '@/lib/sse-events'
 import type { SSEEvent } from '@/lib/sse-events'
+import { resolveContentType } from '@/lib/resolve-content-type'
 
 interface AssessmentListResponse {
   data: Assessment[]
@@ -115,11 +116,17 @@ export function useAssessments() {
         // 3. Start assessment via JSON POST (tiny payload, no file)
 
         const file = data.recording
+        const contentType = resolveContentType(file)
+        if (!contentType) {
+          throw new Error(
+            `Cannot determine file type for "${file.name}". Please use a supported audio or video format.`,
+          )
+        }
 
         // Step 1: Get presigned URL
         const params = new URLSearchParams({
           fileName: file.name,
-          contentType: file.type,
+          contentType,
           fileSize: String(file.size),
         })
         const urlRes = await fetch(`/api/upload-url?${params}`)
@@ -154,7 +161,10 @@ export function useAssessments() {
             if (xhr.status >= 200 && xhr.status < 300) {
               resolve()
             } else {
-              reject(new Error(`R2 upload failed: ${xhr.status}`))
+              const detail = xhr.responseText
+                ? ` — ${xhr.responseText.slice(0, 300)}`
+                : ''
+              reject(new Error(`R2 upload failed: ${xhr.status}${detail}`))
             }
           }
 
@@ -164,7 +174,7 @@ export function useAssessments() {
           }
 
           xhr.open('PUT', uploadUrl)
-          xhr.setRequestHeader('Content-Type', file.type)
+          xhr.setRequestHeader('Content-Type', contentType)
           xhr.send(file)
         })
 
@@ -175,7 +185,7 @@ export function useAssessments() {
           body: JSON.stringify({
             objectKey,
             originalFileName: file.name,
-            contentType: file.type,
+            contentType,
             transcript: data.transcript,
             model: data.model,
             candidateName: data.candidateName,

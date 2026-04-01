@@ -5,6 +5,7 @@ import {
   HeadObjectCommand,
   DeleteObjectCommand,
 } from '@aws-sdk/client-s3'
+import { Upload } from '@aws-sdk/lib-storage'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import type { Readable } from 'node:stream'
 import { env } from '../config/env'
@@ -77,6 +78,27 @@ export async function putObject(
     ContentType: contentType,
   })
   await s3.send(command)
+}
+
+/**
+ * Stream a body (Node Readable or web ReadableStream) to R2 using multipart
+ * upload. Nothing is buffered in heap — data flows in ~5 MB chunks.
+ */
+export async function putObjectStream(
+  key: string,
+  body: Readable | ReadableStream,
+  contentType: string,
+): Promise<void> {
+  const upload = new Upload({
+    client: s3,
+    params: {
+      Bucket: env.R2_BUCKET,
+      Key: key,
+      Body: body as Readable,
+      ContentType: contentType,
+    },
+  })
+  await upload.done()
 }
 
 /** Delete an object from R2. */

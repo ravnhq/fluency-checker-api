@@ -2,7 +2,7 @@ import ffmpegStatic from 'ffmpeg-static'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { createWriteStream } from 'node:fs'
-import { readFile, unlink, writeFile } from 'node:fs/promises'
+import { readFile, unlink, writeFile, stat } from 'node:fs/promises'
 import { pipeline } from 'node:stream/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -115,7 +115,9 @@ export async function extractAudioFromVideo(
 
 /**
  * Stream a recording from R2 and extract audio.
- * - Audio files: stream → collect chunks → return Uint8Array
+ * Both audio and video are written to a temp file first to avoid buffering
+ * large files in heap memory.
+ * - Audio files: stream → temp file → read back as Uint8Array
  * - Video files: stream → temp file → ffmpeg → read MP3
  */
 export async function extractAudioFromR2(
@@ -124,36 +126,28 @@ export async function extractAudioFromR2(
   stream: SSEStream,
   log: (msg: string) => Promise<void>,
 ): Promise<Uint8Array> {
-  const r2Stream = await getObjectStream(objectKey)
+  const isVideo = VIDEO_TYPES.has(contentType)
 
-  if (!VIDEO_TYPES.has(contentType)) {
-    await log('audio file from R2 — skipping ffmpeg extraction')
-    const t0 = Date.now()
-    const chunks: Buffer[] = []
-    for await (const chunk of r2Stream) {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
-    }
-    const buffer = Buffer.concat(chunks)
-    await log(
-      `loaded ${formatBytes(buffer.byteLength)} from R2 in ${Date.now() - t0}ms`,
-    )
-    return new Uint8Array(buffer)
+  if (isVideo) {
+    await stream.writeSSE({ data: JSON.stringify({ stage: 'extracting_audio' }) })
   }
-
-  await stream.writeSSE({ data: JSON.stringify({ stage: 'extracting_audio' }) })
 
   const uuid = randomUUID()
   const inputPath = join(tmpdir(), `${uuid}-input`)
   const outputPath = join(tmpdir(), `${uuid}-output.mp3`)
 
   try {
-    await log(`streaming video from R2 to disk: ${inputPath}`)
+    await log(`streaming from R2 to disk: ${inputPath}`)
     const t0 = Date.now()
-    await pipeline(r2Stream, createWriteStream(inputPath))
-    const inputBuffer = await readFile(inputPath)
-    await log(
-      `wrote ${formatBytes(inputBuffer.byteLength)} in ${Date.now() - t0}ms`,
-    )
+    const r2Stream = await getObjectStream(objectKey)
+    await pipeline(r2Stream, createWriteFile(inputPath))
+    const { size } = await stat(inputPath)
+    await log(`wrote ${formatBytes(size)} in ${Date.now() - t0}ms`)
+
+    if (!isVideo) {
+      await log('audio file — skipping ffmpeg extraction')
+      return new Uint8Array(await readFile(inputPath))
+    }
 
     await log('running ffmpeg (mono 16 kHz mp3)…')
     const { durationMs, stderr } = await runFfmpeg(inputPath, outputPath)
@@ -173,8 +167,14 @@ export async function extractAudioFromR2(
     await unlink(inputPath).catch((e: Error) =>
       console.warn(`[cleanup] failed to remove ${inputPath}:`, e.message),
     )
-    await unlink(outputPath).catch((e: Error) =>
-      console.warn(`[cleanup] failed to remove ${outputPath}:`, e.message),
-    )
+    if (isVideo) {
+      await unlink(outputPath).catch((e: Error) =>
+        console.warn(`[cleanup] failed to remove ${outputPath}:`, e.message),
+      )
+    }
   }
+}
+
+function createWriteFile(path: string) {
+  return createWriteStream(path)
 }
