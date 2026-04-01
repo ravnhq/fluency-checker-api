@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import {
   Upload,
@@ -18,6 +18,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { DEFAULT_MODEL, type ModelInfo } from '@/lib/model-config'
@@ -90,22 +91,7 @@ function ParticipantPicker({
 }) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
-  const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    function handleClickOutside(e: MouseEvent) {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
-        setOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [open])
 
   const filtered = search
     ? participants.filter((p) =>
@@ -114,88 +100,93 @@ function ParticipantPicker({
     : participants
 
   return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={() => {
-          setOpen(!open)
-          if (!open) setTimeout(() => inputRef.current?.focus(), 0)
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            'flex h-9 w-full items-center justify-between rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm transition-colors',
+            value ? 'text-zinc-900 dark:text-zinc-100' : 'text-zinc-400',
+            open &&
+              'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-zinc-950',
+          )}
+        >
+          <span className="truncate">{value || 'Select participant...'}</span>
+          <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 text-zinc-400" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        className="w-(--radix-popover-trigger-width) p-0 gap-0"
+        align="start"
+        side="bottom"
+        collisionPadding={8}
+        onOpenAutoFocus={(e) => {
+          e.preventDefault()
+          inputRef.current?.focus()
         }}
-        className={cn(
-          'flex h-9 w-full items-center justify-between rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm transition-colors',
-          value ? 'text-zinc-900 dark:text-zinc-100' : 'text-zinc-400',
-          open &&
-            'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-zinc-950',
-        )}
       >
-        <span className="truncate">{value || 'Select participant...'}</span>
-        <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 text-zinc-400" />
-      </button>
-
-      {open && (
-        <div className="absolute z-50 mt-1 w-full rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg">
-          <div className="p-1.5">
-            <input
-              ref={inputRef}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search participants..."
-              className="w-full rounded-sm border-0 bg-transparent px-2 py-1.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none"
-            />
-          </div>
-          <div className="max-h-40 overflow-y-auto border-t border-zinc-100 dark:border-zinc-800">
-            {filtered.length === 0 ? (
-              <p className="px-3 py-2 text-xs text-zinc-500">
-                No participants found
-              </p>
-            ) : (
-              filtered.map((p) => {
-                const stats = analysis?.participation.find(
-                  (s) => s.name === p.name,
-                )
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => {
-                      onChange(p.name)
-                      setSearch('')
-                      setOpen(false)
-                    }}
-                    className={cn(
-                      'flex w-full items-center gap-2 px-3 py-1.5 text-sm transition-colors',
-                      p.name === value
-                        ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
-                        : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800',
-                    )}
-                  >
-                    <Check
-                      className={cn(
-                        'h-3.5 w-3.5 shrink-0',
-                        p.name === value ? 'opacity-100' : 'opacity-0',
-                      )}
-                    />
-                    <span className="truncate">{p.name}</span>
-                    <span className="ml-auto flex items-center gap-2 shrink-0">
-                      {stats && (
-                        <span className="text-[11px] font-medium tabular-nums text-zinc-500 dark:text-zinc-400">
-                          {stats.percentage}%
-                        </span>
-                      )}
-                      {p.email && (
-                        <span className="truncate text-xs text-zinc-400 max-w-[120px]">
-                          {p.email}
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                )
-              })
-            )}
-          </div>
+        <div className="flex items-center gap-2 px-2.5 py-1.5 shrink-0">
+          <Search className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+          <input
+            ref={inputRef}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search participants..."
+            className="w-full border-0 bg-transparent py-0.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none"
+          />
         </div>
-      )}
-    </div>
+        <div className="overflow-y-auto border-t border-zinc-100 dark:border-zinc-800 max-h-[200px]" onWheel={(e) => e.stopPropagation()}>
+          {filtered.length === 0 ? (
+            <p className="px-3 py-2 text-xs text-zinc-500">
+              No participants found
+            </p>
+          ) : (
+            filtered.map((p) => {
+              const stats = analysis?.participation.find(
+                (s) => s.name === p.name,
+              )
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    onChange(p.name)
+                    setSearch('')
+                    setOpen(false)
+                  }}
+                  className={cn(
+                    'flex w-full items-center gap-2 px-3 py-1.5 text-sm transition-colors',
+                    p.name === value
+                      ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
+                      : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800',
+                  )}
+                >
+                  <Check
+                    className={cn(
+                      'h-3.5 w-3.5 shrink-0',
+                      p.name === value ? 'opacity-100' : 'opacity-0',
+                    )}
+                  />
+                  <span className="truncate">{p.name}</span>
+                  <span className="ml-auto flex items-center gap-2 shrink-0">
+                    {stats && (
+                      <span className="text-[11px] font-medium tabular-nums text-zinc-500 dark:text-zinc-400">
+                        {stats.percentage}%
+                      </span>
+                    )}
+                    {p.email && (
+                      <span className="truncate text-xs text-zinc-400 max-w-[120px]">
+                        {p.email}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              )
+            })
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -210,22 +201,7 @@ function ModelPicker({
 }) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
-  const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    function handleClickOutside(e: MouseEvent) {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
-        setOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [open])
 
   const selectedModel = models.find((m) => m.id === value)
 
@@ -247,79 +223,83 @@ function ModelPicker({
   }, {})
 
   return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={() => {
-          setOpen(!open)
-          if (!open) setTimeout(() => inputRef.current?.focus(), 0)
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            'flex h-9 w-full items-center justify-between rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm transition-colors',
+            selectedModel ? 'text-zinc-900 dark:text-zinc-100' : 'text-zinc-400',
+            open &&
+              'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-zinc-950',
+          )}
+        >
+          <span className="truncate">
+            {selectedModel?.name ?? 'Select model...'}
+          </span>
+          <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 text-zinc-400" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        className="w-(--radix-popover-trigger-width) p-0 gap-0"
+        align="start"
+        side="bottom"
+        collisionPadding={8}
+        onOpenAutoFocus={(e) => {
+          e.preventDefault()
+          inputRef.current?.focus()
         }}
-        className={cn(
-          'flex h-9 w-full items-center justify-between rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm transition-colors',
-          selectedModel ? 'text-zinc-900 dark:text-zinc-100' : 'text-zinc-400',
-          open &&
-            'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-zinc-950',
-        )}
       >
-        <span className="truncate">
-          {selectedModel?.name ?? 'Select model...'}
-        </span>
-        <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 text-zinc-400" />
-      </button>
-
-      {open && (
-        <div className="absolute z-50 mt-1 w-full rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg">
-          <div className="flex items-center gap-2 px-2.5 py-1.5">
-            <Search className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-            <input
-              ref={inputRef}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search models..."
-              className="w-full border-0 bg-transparent py-0.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none"
-            />
-          </div>
-          <div className="max-h-52 overflow-y-auto border-t border-zinc-100 dark:border-zinc-800">
-            {filtered.length === 0 ? (
-              <p className="px-3 py-2 text-xs text-zinc-500">No models found</p>
-            ) : (
-              Object.entries(grouped).map(([vendor, vendorModels]) => (
-                <div key={vendor}>
-                  <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                    {vendor}
-                  </p>
-                  {vendorModels.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => {
-                        onChange(m.id)
-                        setSearch('')
-                        setOpen(false)
-                      }}
-                      className={cn(
-                        'flex w-full items-center gap-2 px-3 py-1.5 text-sm transition-colors',
-                        m.id === value
-                          ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
-                          : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800',
-                      )}
-                    >
-                      <Check
-                        className={cn(
-                          'h-3.5 w-3.5 shrink-0',
-                          m.id === value ? 'opacity-100' : 'opacity-0',
-                        )}
-                      />
-                      <span className="truncate">{m.name}</span>
-                    </button>
-                  ))}
-                </div>
-              ))
-            )}
-          </div>
+        <div className="flex items-center gap-2 px-2.5 py-1.5 shrink-0">
+          <Search className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+          <input
+            ref={inputRef}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search models..."
+            className="w-full border-0 bg-transparent py-0.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none"
+          />
         </div>
-      )}
-    </div>
+        <div className="overflow-y-auto border-t border-zinc-100 dark:border-zinc-800 max-h-[200px]" onWheel={(e) => e.stopPropagation()}>
+          {filtered.length === 0 ? (
+            <p className="px-3 py-2 text-xs text-zinc-500">No models found</p>
+          ) : (
+            Object.entries(grouped).map(([vendor, vendorModels]) => (
+              <div key={vendor}>
+                <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  {vendor}
+                </p>
+                {vendorModels.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      onChange(m.id)
+                      setSearch('')
+                      setOpen(false)
+                    }}
+                    className={cn(
+                      'flex w-full items-center gap-2 px-3 py-1.5 text-sm transition-colors',
+                      m.id === value
+                        ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
+                        : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800',
+                    )}
+                  >
+                    <Check
+                      className={cn(
+                        'h-3.5 w-3.5 shrink-0',
+                        m.id === value ? 'opacity-100' : 'opacity-0',
+                      )}
+                    />
+                    <span className="truncate">{m.name}</span>
+                  </button>
+                ))}
+              </div>
+            ))
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -397,8 +377,10 @@ export function NewAssessmentDialog({
 
   function handleGrainSelect(recording: GrainRecording) {
     setValue('selectedGrainRecording', recording)
-    if (!candidateName.trim() && recording.participants.length > 0) {
+    if (recording.participants.length > 0) {
       setValue('candidateName', recording.participants[0].name)
+    } else {
+      setValue('candidateName', '')
     }
   }
 
@@ -434,7 +416,9 @@ export function NewAssessmentDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
+      <DialogContent
+        className="sm:max-w-lg max-h-[85vh] flex flex-col overflow-hidden"
+      >
         <form
           onSubmit={handleSubmit(onFormSubmit)}
           className="flex flex-col gap-4 min-h-0 flex-1"
@@ -484,33 +468,24 @@ export function NewAssessmentDialog({
               />
             )}
 
-            <div className="space-y-1.5">
-              <Label htmlFor="candidate-name">Candidate Name</Label>
-              <Controller
-                control={control}
-                name="candidateName"
-                render={({ field }) =>
-                  source === 'grain' && selectedGrainRecording ? (
-                    <ParticipantPicker
-                      participants={selectedGrainRecording.participants}
-                      value={field.value}
-                      onChange={field.onChange}
-                      analysis={grainAnalysis}
-                    />
-                  ) : (
-                    <Input
-                      id="candidate-name"
-                      placeholder="Enter candidate name..."
-                      value={field.value}
-                      onChange={field.onChange}
-                    />
-                  )
-                }
-              />
-            </div>
-
             {source === 'upload' ? (
               <>
+                <div className="space-y-1.5">
+                  <Label htmlFor="candidate-name">Candidate Name</Label>
+                  <Controller
+                    control={control}
+                    name="candidateName"
+                    render={({ field }) => (
+                      <Input
+                        id="candidate-name"
+                        placeholder="Enter candidate name..."
+                        value={field.value}
+                        onChange={field.onChange}
+                      />
+                    )}
+                  />
+                </div>
+
                 <div className="space-y-1.5">
                   <Label>Recording</Label>
                   <Controller
@@ -665,6 +640,24 @@ export function NewAssessmentDialog({
                       enabled={source === 'grain' && open}
                       analysis={grainAnalysis ?? null}
                       analysisLoading={analysisLoading}
+                    />
+                  )}
+                />
+              </div>
+            )}
+
+            {source === 'grain' && selectedGrainRecording && (
+              <div className="space-y-1.5">
+                <Label htmlFor="candidate-name">Candidate Name</Label>
+                <Controller
+                  control={control}
+                  name="candidateName"
+                  render={({ field }) => (
+                    <ParticipantPicker
+                      participants={selectedGrainRecording.participants}
+                      value={field.value}
+                      onChange={field.onChange}
+                      analysis={grainAnalysis}
                     />
                   )}
                 />

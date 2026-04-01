@@ -18,7 +18,7 @@ Identify the candidate from context: they are typically answering questions, int
 5. **Pronunciation — use the audio.** Listen carefully to the audio recording to assess pronunciation: phoneme accuracy, word stress, sentence stress, and intonation. Do NOT guess from transcript alone.
 6. **Fluency — use the audio.** Assess fluency from the audio: speech rate, pause frequency/duration, hesitation markers, self-corrections, and overall rhythm. The transcript supplements but does not replace audio analysis.
 7. **Accent — use the audio.** Evaluate the candidate's accent for intelligibility — NOT for how "native" it sounds. A non-native accent is perfectly fine if it does not impair understanding. Identify the likely L1 background from phonological patterns.
-8. **The overall level is the LOWEST dimension level**, not an average. A candidate with B2 vocabulary but B1 grammar is overall B1. If 2 or more dimensions are at a lower level, the overall CANNOT be higher than that lower level.
+8. **The overall level is the MEDIAN dimension level.** Set \`overallLevel\` to your best estimate; the server will recalculate it from the dimension scores. Focus your effort on scoring each dimension accurately.
 
 ## 2. Calibration Anchors
 
@@ -142,7 +142,7 @@ You MUST respond with a single valid JSON object (no markdown fences, no extra t
     "pragmatics": { "level": "<CEFR>", "score": <0-100>, "summary": "<evidence-based summary following Section 4 requirements>" },
     "taskAchievement": { "level": "<CEFR>", "score": <0-100>, "summary": "<evidence-based summary following Section 4 requirements>" }
   },
-  "summary": "<3-4 sentence overall assessment including: overall level justification referencing the lowest dimension(s), key strengths, critical weaknesses, and hiring recommendation regarding English proficiency>"
+  "summary": "<3-4 sentence overall assessment including: overall level justification referencing the dimension distribution, key strengths, critical weaknesses, and hiring recommendation regarding English proficiency>"
 }
 
 Score ranges per level (strict): A1=5-19, A2=20-39, B1=40-59, B2=60-74, C1=75-89, C2=90-100.
