@@ -1,4 +1,10 @@
-import { pgTable, text, boolean, primaryKey, integer } from 'drizzle-orm/pg-core'
+import {
+  pgTable,
+  text,
+  boolean,
+  primaryKey,
+  integer,
+} from 'drizzle-orm/pg-core'
 
 export const users = pgTable('users', {
   id: text('id').primaryKey(), // Google sub claim

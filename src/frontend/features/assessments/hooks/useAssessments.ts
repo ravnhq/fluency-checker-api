@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { Assessment } from '../types'
 import { parseSSEData } from '@/lib/sse-events'
-import type { SSEEvent } from '@/lib/sse-events'
 import { resolveContentType } from '@/lib/resolve-content-type'
 
 interface AssessmentListResponse {
@@ -62,11 +61,10 @@ export function useAssessments() {
   const createMutation = useMutation({
     mutationFn: async (data: CreateAssessmentData) => {
       if (data.sourceType === 'grain') {
-        const response = await fetch('/api/assess', {
+        const response = await fetch('/api/assess/grain', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            sourceType: 'grain',
             grainRecordingId: data.grainRecordingId,
             model: data.model,
             candidateName: data.candidateName,
@@ -83,7 +81,7 @@ export function useAssessments() {
         const decoder = new TextDecoder()
         let buffer = ''
 
-        while (true) {
+        for (;;) {
           const { done, value } = await reader.read()
           if (done) break
 
@@ -103,7 +101,7 @@ export function useAssessments() {
               throw new Error(event.error)
             }
 
-            const sseEvent = event as SSEEvent
+            const sseEvent = event
             if (sseEvent.stage === 'created' || sseEvent.stage === 'done') {
               queryClient.invalidateQueries({ queryKey: ASSESSMENTS_KEY })
             }
@@ -124,6 +122,7 @@ export function useAssessments() {
         }
 
         // Step 1: Get presigned URL
+        setUploadProgress(0)
         const params = new URLSearchParams({
           fileName: file.name,
           contentType,
@@ -179,7 +178,7 @@ export function useAssessments() {
         })
 
         // Step 3: Start assessment (SSE via fetch)
-        const response = await fetch('/api/assess', {
+        const response = await fetch('/api/assess/r2', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -202,7 +201,7 @@ export function useAssessments() {
         const decoder = new TextDecoder()
         let buffer = ''
 
-        while (true) {
+        for (;;) {
           const { done, value } = await reader.read()
           if (done) break
 
@@ -222,7 +221,7 @@ export function useAssessments() {
               throw new Error(event.error)
             }
 
-            const sseEvent = event as SSEEvent
+            const sseEvent = event
             if (sseEvent.stage === 'created' || sseEvent.stage === 'done') {
               queryClient.invalidateQueries({ queryKey: ASSESSMENTS_KEY })
             }
@@ -245,6 +244,7 @@ export function useAssessments() {
     error,
     createAssessment: createMutation.mutateAsync,
     isCreating: createMutation.isPending,
+    createError: createMutation.error,
     uploadProgress,
     deleteAssessment: deleteMutation.mutate,
     isDeleting: deleteMutation.isPending,

@@ -42,7 +42,7 @@ async function runFfmpeg(
       outputPath,
     ])
 
-    createInterface({ input: proc.stderr! }).on('line', (line) => {
+    createInterface({ input: proc.stderr }).on('line', (line) => {
       if (line.trim()) stderrLines.push(line)
     })
 
@@ -129,7 +129,9 @@ export async function extractAudioFromR2(
   const isVideo = VIDEO_TYPES.has(contentType)
 
   if (isVideo) {
-    await stream.writeSSE({ data: JSON.stringify({ stage: 'extracting_audio' }) })
+    await stream.writeSSE({
+      data: JSON.stringify({ stage: 'extracting_audio' }),
+    })
   }
 
   const uuid = randomUUID()

@@ -33,16 +33,24 @@ describe('validateAssessR2Form', () => {
     }
   })
 
-
   it('throws 400 for empty transcript', () => {
     const body = { ...valid, transcript: '   ' }
     expect(() => validateAssessR2Form(body)).toThrow(HTTPException)
+  })
+
+  it('throws 400 for unsupported model', () => {
+    const body = { ...valid, model: 'anthropic/claude-3-opus' }
+    expect(() => validateAssessR2Form(body)).toThrow(HTTPException)
+  })
+
+  it('accepts a model that matches an allowed prefix', () => {
+    const body = { ...valid, model: 'google/gemini-2.5-pro-preview' }
+    expect(() => validateAssessR2Form(body)).not.toThrow()
   })
 })
 
 describe('validateGrainAssess', () => {
   const valid = {
-    sourceType: 'grain' as const,
     grainRecordingId: 'grain-abc-123',
     model: 'google/gemini-2.0-flash',
     candidateName: 'Bob',
@@ -59,14 +67,16 @@ describe('validateGrainAssess', () => {
     expect(() => validateGrainAssess(body)).toThrow(HTTPException)
   })
 
-  it('throws 400 for wrong sourceType', () => {
-    const body = { ...valid, sourceType: 'upload' }
+  it('throws 400 for unsupported model', () => {
+    const body = { ...valid, model: 'anthropic/claude-3-opus' }
     expect(() => validateGrainAssess(body)).toThrow(HTTPException)
   })
 })
 
 describe('validateAssessForm', () => {
-  function makeFormData(overrides: Record<string, string | File> = {}): FormData {
+  function makeFormData(
+    overrides: Record<string, string | File> = {},
+  ): FormData {
     const fd = new FormData()
     const defaults: Record<string, string | File> = {
       file: new File(['audio data'], 'test.mp3', { type: 'audio/mpeg' }),
@@ -75,7 +85,8 @@ describe('validateAssessForm', () => {
       candidateName: 'Alice',
     }
     const merged = { ...defaults, ...overrides }
-    for (const [k, v] of Object.entries(merged)) fd.append(k, v as string | Blob)
+    for (const [k, v] of Object.entries(merged))
+      fd.append(k, v as string | Blob)
     return fd
   }
 
@@ -99,6 +110,11 @@ describe('validateAssessForm', () => {
       type: 'video/mp4',
     })
     const fd = makeFormData({ file: bigFile })
+    expect(() => validateAssessForm(fd)).toThrow(HTTPException)
+  })
+
+  it('throws 400 for unsupported model', () => {
+    const fd = makeFormData({ model: 'anthropic/claude-3-opus' })
     expect(() => validateAssessForm(fd)).toThrow(HTTPException)
   })
 })

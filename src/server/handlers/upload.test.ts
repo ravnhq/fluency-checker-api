@@ -5,7 +5,9 @@ import { handleGetUploadUrl, sanitizeFileName } from './upload'
 import type { HonoEnv } from '../types/index'
 
 vi.mock('../services/r2', () => ({
-  createUploadUrl: vi.fn().mockResolvedValue('https://r2.example.com/presigned-url'),
+  createUploadUrl: vi
+    .fn()
+    .mockResolvedValue('https://r2.example.com/presigned-url'),
 }))
 
 vi.mock('../db/repository', () => ({
@@ -20,7 +22,8 @@ function makeApp() {
   })
   app.get('/upload-url', handleGetUploadUrl)
   app.onError((err, c) => {
-    if (err instanceof HTTPException) return c.json({ error: err.message }, err.status)
+    if (err instanceof HTTPException)
+      return c.json({ error: err.message }, err.status)
     return c.json({ error: 'Internal server error' }, 500)
   })
   return app
@@ -87,7 +90,9 @@ describe('GET /upload-url', () => {
 
   it('returns 400 when fileName is missing', async () => {
     const app = makeApp()
-    const res = await app.request('/upload-url?contentType=video/mp4&fileSize=1000')
+    const res = await app.request(
+      '/upload-url?contentType=video/mp4&fileSize=1000',
+    )
     expect(res.status).toBe(400)
   })
 

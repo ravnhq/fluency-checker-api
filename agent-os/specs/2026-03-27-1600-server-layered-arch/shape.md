@@ -16,7 +16,7 @@ Reorganize the codebase under a unified `src/` root with two sub-trees (`src/fro
 ## Context
 
 - **Visuals:** None
-- **References:** Existing server/routes/*.ts files
+- **References:** Existing server/routes/\*.ts files
 - **Product alignment:** N/A
 
 ## Standards Applied

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { type ModelConfig, DEFAULT_CONFIG } from '@/lib/model-config'
+import { DEFAULT_CONFIG } from '@/lib/model-config'
+import type { ModelConfig } from '@/lib/model-config'
 
 const STORAGE_KEY = 'el-model-config'
 

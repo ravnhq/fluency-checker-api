@@ -108,10 +108,11 @@ export async function getAssessment(
   id: string,
   userId: string,
 ): Promise<Assessment | null> {
-  const [row] = await db
+  const row = await db
     .select()
     .from(assessments)
     .where(and(eq(assessments.id, id), eq(assessments.userId, userId)))
+    .then((rows) => rows.at(0))
   return row ? rowToAssessment(row) : null
 }
 
@@ -132,10 +133,11 @@ export async function getSetting(
   key: string,
   userId: string,
 ): Promise<string | null> {
-  const [row] = await db
+  const row = await db
     .select()
     .from(settings)
     .where(and(eq(settings.userId, userId), eq(settings.key, key)))
+    .then((rows) => rows.at(0))
   return row?.value ?? null
 }
 

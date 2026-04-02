@@ -3,6 +3,7 @@
 ## Scope
 
 Harden the `/upload-url` → `/assess` pipeline against:
+
 - Presigned URL abuse (any user can call `/assess` with any objectKey)
 - Path traversal via unsanitized `fileName` query param
 - Bucket spam / LLM cost abuse (no rate limiting)

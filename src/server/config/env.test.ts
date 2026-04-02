@@ -37,7 +37,9 @@ describe('validateEnv', () => {
     for (const key of REQUIRED_VARS) process.env[key] = 'test-value'
     delete process.env['OPENROUTER_API_KEY']
 
-    expect(() => validateEnv()).toThrow(/Missing required environment variables/)
+    expect(() => validateEnv()).toThrow(
+      /Missing required environment variables/,
+    )
     expect(() => validateEnv()).toThrow(/OPENROUTER_API_KEY/)
   })
 

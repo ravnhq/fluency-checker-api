@@ -29,7 +29,9 @@ export function computeOverallLevel(
   scores: Record<string, { level: string } | undefined>,
 ): string {
   const levels = Object.values(scores)
-    .filter((s): s is { level: string } => s != null && typeof s.level === 'string')
+    .filter(
+      (s): s is { level: string } => s != null && typeof s.level === 'string',
+    )
     .map((s) => CEFR_ORDER.indexOf(s.level as (typeof CEFR_ORDER)[number]))
     .filter((i) => i !== -1)
     .sort((a, b) => a - b)
@@ -37,8 +39,11 @@ export function computeOverallLevel(
   if (levels.length === 0) return 'B1' // fallback
   const mid = Math.floor(levels.length / 2)
   // For even count, take the lower of the two middle values (conservative)
-  const medianIdx = levels.length % 2 === 1 ? levels[mid] : Math.min(levels[mid - 1], levels[mid])
-  return CEFR_ORDER[medianIdx!]!
+  const medianIdx =
+    levels.length % 2 === 1
+      ? levels[mid]
+      : Math.min(levels[mid - 1], levels[mid])
+  return CEFR_ORDER[medianIdx]
 }
 
 /** Strip markdown code fences and extract JSON from LLM response text */
@@ -138,17 +143,34 @@ export async function runR2Assessment(
       `START model=${model} file="${originalFileName}" source=r2 key=${objectKey} type=${contentType}`,
     )
 
-    const audioBytes = await extractAudioFromR2(objectKey, contentType, stream, log)
+    const audioBytes = await extractAudioFromR2(
+      objectKey,
+      contentType,
+      stream,
+      log,
+    )
 
     await stream.writeSSE({ data: JSON.stringify({ stage: 'assessing' }) })
-    const text = await callLLM(model, audioBytes, transcript, candidateName, log)
+    const text = await callLLM(
+      model,
+      audioBytes,
+      transcript,
+      candidateName,
+      log,
+    )
 
     await deleteObject(objectKey).catch((e: Error) =>
-      console.warn(`[cleanup] failed to delete R2 object ${objectKey}:`, e.message),
+      console.warn(
+        `[cleanup] failed to delete R2 object ${objectKey}:`,
+        e.message,
+      ),
     )
 
     const assessment = extractJSON(text) as Record<string, unknown>
-    const scores = assessment.scores as Record<string, { level: string } | undefined>
+    const scores = assessment.scores as Record<
+      string,
+      { level: string } | undefined
+    >
     assessment.overallLevel = computeOverallLevel(scores)
     await completeAssessment(assessmentId, JSON.stringify(assessment))
 
@@ -156,11 +178,18 @@ export async function runR2Assessment(
       data: JSON.stringify({
         stage: 'done',
         assessmentId,
-        result: { transcript, assessment, provider: 'openrouter', model, candidateName },
+        result: {
+          transcript,
+          assessment,
+          provider: 'openrouter',
+          model,
+          candidateName,
+        },
       }),
     })
   } catch (err) {
-    const errorMessage = err instanceof Error ? err.message : 'Assessment failed'
+    const errorMessage =
+      err instanceof Error ? err.message : 'Assessment failed'
     await failAssessment(assessmentId, errorMessage)
     if (debug)
       await dbg(
@@ -196,10 +225,19 @@ export async function runMultipartAssessment(
     const audioBytes = await extractAudioFromVideo(file, stream, log)
 
     await stream.writeSSE({ data: JSON.stringify({ stage: 'assessing' }) })
-    const text = await callLLM(model, audioBytes, transcript, candidateName, log)
+    const text = await callLLM(
+      model,
+      audioBytes,
+      transcript,
+      candidateName,
+      log,
+    )
 
     const assessment = extractJSON(text) as Record<string, unknown>
-    const scores = assessment.scores as Record<string, { level: string } | undefined>
+    const scores = assessment.scores as Record<
+      string,
+      { level: string } | undefined
+    >
     assessment.overallLevel = computeOverallLevel(scores)
     await completeAssessment(assessmentId, JSON.stringify(assessment))
 
@@ -207,11 +245,18 @@ export async function runMultipartAssessment(
       data: JSON.stringify({
         stage: 'done',
         assessmentId,
-        result: { transcript, assessment, provider: 'openrouter', model, candidateName },
+        result: {
+          transcript,
+          assessment,
+          provider: 'openrouter',
+          model,
+          candidateName,
+        },
       }),
     })
   } catch (err) {
-    const errorMessage = err instanceof Error ? err.message : 'Assessment failed'
+    const errorMessage =
+      err instanceof Error ? err.message : 'Assessment failed'
     await failAssessment(assessmentId, errorMessage)
     if (debug)
       await dbg(
@@ -263,7 +308,8 @@ export async function runGrainAssessment(
     }
 
     const downloadType = downloadRes.headers.get('content-type') ?? 'video/mp4'
-    if (!downloadRes.body) throw new Error('Grain download response has no body')
+    if (!downloadRes.body)
+      throw new Error('Grain download response has no body')
 
     const r2Key = `recordings/${assessmentId}/grain-${grainRecordingId}.mp4`
     await log(`streaming Grain recording to R2: ${r2Key}`)
@@ -271,17 +317,31 @@ export async function runGrainAssessment(
     await setAssessmentR2Key(assessmentId, r2Key)
     await log(`streamed to R2 (${downloadType})`)
 
-    const audioBytes = await extractAudioFromR2(r2Key, downloadType, stream, log)
+    const audioBytes = await extractAudioFromR2(
+      r2Key,
+      downloadType,
+      stream,
+      log,
+    )
 
     await stream.writeSSE({ data: JSON.stringify({ stage: 'assessing' }) })
-    const text = await callLLM(model, audioBytes, transcript, candidateName, log)
+    const text = await callLLM(
+      model,
+      audioBytes,
+      transcript,
+      candidateName,
+      log,
+    )
 
     await deleteObject(r2Key).catch((e: Error) =>
       console.warn(`[cleanup] failed to delete R2 object ${r2Key}:`, e.message),
     )
 
     const assessment = extractJSON(text) as Record<string, unknown>
-    const scores = assessment.scores as Record<string, { level: string } | undefined>
+    const scores = assessment.scores as Record<
+      string,
+      { level: string } | undefined
+    >
     assessment.overallLevel = computeOverallLevel(scores)
     await completeAssessment(assessmentId, JSON.stringify(assessment))
 
@@ -289,11 +349,18 @@ export async function runGrainAssessment(
       data: JSON.stringify({
         stage: 'done',
         assessmentId,
-        result: { transcript, assessment, provider: 'openrouter', model, candidateName },
+        result: {
+          transcript,
+          assessment,
+          provider: 'openrouter',
+          model,
+          candidateName,
+        },
       }),
     })
   } catch (err) {
-    const errorMessage = err instanceof Error ? err.message : 'Assessment failed'
+    const errorMessage =
+      err instanceof Error ? err.message : 'Assessment failed'
     await failAssessment(assessmentId, errorMessage)
     if (debug)
       await dbg(

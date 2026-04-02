@@ -18,10 +18,15 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
-import { DEFAULT_MODEL, type ModelInfo } from '@/lib/model-config'
+import { DEFAULT_MODEL } from '@/lib/model-config'
+import type { ModelInfo } from '@/lib/model-config'
 import { useModels } from '@/hooks/useModels'
 import { useSettings } from '@/features/settings/hooks/useSettings'
 import { useGrainAnalysis } from '../hooks/useGrainAnalysis'
@@ -135,7 +140,10 @@ function ParticipantPicker({
             className="w-full border-0 bg-transparent py-0.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none"
           />
         </div>
-        <div className="overflow-y-auto border-t border-zinc-100 dark:border-zinc-800 max-h-[200px]" onWheel={(e) => e.stopPropagation()}>
+        <div
+          className="overflow-y-auto border-t border-zinc-100 dark:border-zinc-800 max-h-[200px]"
+          onWheel={(e) => e.stopPropagation()}
+        >
           {filtered.length === 0 ? (
             <p className="px-3 py-2 text-xs text-zinc-500">
               No participants found
@@ -217,8 +225,12 @@ function ModelPicker({
   const grouped = filtered.reduce<Record<string, ModelInfo[]>>((acc, m) => {
     const vendor = m.id.split('/')[0] ?? 'other'
     const label = vendor.charAt(0).toUpperCase() + vendor.slice(1)
-    if (!acc[label]) acc[label] = []
-    acc[label]!.push(m)
+    const group = acc[label] as ModelInfo[] | undefined
+    if (group) {
+      group.push(m)
+    } else {
+      acc[label] = [m]
+    }
     return acc
   }, {})
 
@@ -229,7 +241,9 @@ function ModelPicker({
           type="button"
           className={cn(
             'flex h-9 w-full items-center justify-between rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm transition-colors',
-            selectedModel ? 'text-zinc-900 dark:text-zinc-100' : 'text-zinc-400',
+            selectedModel
+              ? 'text-zinc-900 dark:text-zinc-100'
+              : 'text-zinc-400',
             open &&
               'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-zinc-950',
           )}
@@ -260,7 +274,10 @@ function ModelPicker({
             className="w-full border-0 bg-transparent py-0.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none"
           />
         </div>
-        <div className="overflow-y-auto border-t border-zinc-100 dark:border-zinc-800 max-h-[200px]" onWheel={(e) => e.stopPropagation()}>
+        <div
+          className="overflow-y-auto border-t border-zinc-100 dark:border-zinc-800 max-h-[200px]"
+          onWheel={(e) => e.stopPropagation()}
+        >
           {filtered.length === 0 ? (
             <p className="px-3 py-2 text-xs text-zinc-500">No models found</p>
           ) : (
@@ -416,9 +433,7 @@ export function NewAssessmentDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent
-        className="sm:max-w-lg max-h-[85vh] flex flex-col overflow-hidden"
-      >
+      <DialogContent className="sm:max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
         <form
           onSubmit={handleSubmit(onFormSubmit)}
           className="flex flex-col gap-4 min-h-0 flex-1"
@@ -637,7 +652,7 @@ export function NewAssessmentDialog({
                     <GrainRecordingPicker
                       selectedId={selectedGrainRecording?.id ?? null}
                       onSelect={handleGrainSelect}
-                      enabled={source === 'grain' && open}
+                      enabled={open}
                       analysis={grainAnalysis ?? null}
                       analysisLoading={analysisLoading}
                     />

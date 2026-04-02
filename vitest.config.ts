@@ -9,7 +9,8 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
     globalSetup: './src/server/test/global-setup.ts',
     env: {
-      DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/fluency_test',
+      DATABASE_URL:
+        'postgresql://postgres:postgres@localhost:5432/fluency_test',
     },
     poolOptions: {
       forks: { singleFork: true },
