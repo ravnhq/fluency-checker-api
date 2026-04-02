@@ -29,40 +29,6 @@ function formatDate(dateStr: string): string {
   })
 }
 
-const LANGUAGE_LABELS: Record<string, { label: string; color: string }> = {
-  en: {
-    label: 'EN',
-    color: 'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300',
-  },
-  es: {
-    label: 'ES',
-    color:
-      'bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300',
-  },
-  unknown: {
-    label: '??',
-    color: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400',
-  },
-}
-
-function LanguageBadge({ lang }: { lang: string }) {
-  const config = LANGUAGE_LABELS[lang] ?? {
-    label: lang.toUpperCase(),
-    color:
-      'bg-violet-100 dark:bg-violet-900 text-violet-700 dark:text-violet-300',
-  }
-  return (
-    <span
-      className={cn(
-        'shrink-0 text-[10px] font-medium uppercase tracking-wider px-1.5 py-0.5 rounded',
-        config.color,
-      )}
-    >
-      {config.label}
-    </span>
-  )
-}
-
 export function GrainRecordingPicker({
   selectedId,
   onSelect,
@@ -137,9 +103,6 @@ export function GrainRecordingPicker({
                     <div className="flex items-center gap-1.5 shrink-0">
                       {isSelected && analysisLoading && (
                         <Loader2 className="w-3 h-3 animate-spin text-zinc-400" />
-                      )}
-                      {showAnalysis && (
-                        <LanguageBadge lang={analysis.language} />
                       )}
                       {recording.source && (
                         <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500 bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded">

@@ -29,8 +29,10 @@ async function fetchGrainRecordings(
     body: JSON.stringify(body),
   })
   if (!res.ok) {
-    const body = await res.json().catch(() => ({ error: 'Unknown error' }))
-    throw new Error(body.error ?? `Failed to fetch recordings: ${res.status}`)
+    const errBody = await res.json().catch(() => ({ error: 'Unknown error' }))
+    throw new Error(
+      errBody.error ?? `Failed to fetch recordings: ${res.status}`,
+    )
   }
   return res.json()
 }

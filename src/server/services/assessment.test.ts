@@ -26,7 +26,8 @@ describe('extractJSON', () => {
   })
 
   it('parses JSON inside both <assessment> tags and fences', () => {
-    const text = '<assessment>\n```json\n{"overallLevel":"C2"}\n```\n</assessment>'
+    const text =
+      '<assessment>\n```json\n{"overallLevel":"C2"}\n```\n</assessment>'
     const result = extractJSON(text)
     expect(result).toEqual({ overallLevel: 'C2' })
   })

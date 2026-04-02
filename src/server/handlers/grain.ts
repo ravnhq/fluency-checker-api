@@ -1,9 +1,16 @@
 import type { Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
-import { getGrainToken, grainHeaders, analyzeTranscript, GRAIN_API_BASE } from '../services/grain'
+import {
+  getGrainToken,
+  grainHeaders,
+  analyzeTranscript,
+  GRAIN_API_BASE,
+} from '../services/grain'
 import type { HonoEnv } from '../types/index'
 
-export async function handleListRecordings(c: Context<HonoEnv>): Promise<Response> {
+export async function handleListRecordings(
+  c: Context<HonoEnv>,
+): Promise<Response> {
   const user = c.get('user')
   const token = await getGrainToken(user.id)
   if (!token) {
@@ -37,7 +44,9 @@ export async function handleListRecordings(c: Context<HonoEnv>): Promise<Respons
   return c.json(data)
 }
 
-export async function handleGetTranscript(c: Context<HonoEnv>): Promise<Response> {
+export async function handleGetTranscript(
+  c: Context<HonoEnv>,
+): Promise<Response> {
   const user = c.get('user')
   const token = await getGrainToken(user.id)
   if (!token) {
@@ -62,7 +71,9 @@ export async function handleGetTranscript(c: Context<HonoEnv>): Promise<Response
   return c.text(text)
 }
 
-export async function handleGetDownload(c: Context<HonoEnv>): Promise<Response> {
+export async function handleGetDownload(
+  c: Context<HonoEnv>,
+): Promise<Response> {
   const user = c.get('user')
   const token = await getGrainToken(user.id)
   if (!token) {
@@ -83,7 +94,8 @@ export async function handleGetDownload(c: Context<HonoEnv>): Promise<Response> 
     })
   }
 
-  const contentType = res.headers.get('content-type') ?? 'application/octet-stream'
+  const contentType =
+    res.headers.get('content-type') ?? 'application/octet-stream'
   c.header('Content-Type', contentType)
 
   const contentDisposition = res.headers.get('content-disposition')
@@ -98,7 +110,9 @@ export async function handleGetDownload(c: Context<HonoEnv>): Promise<Response> 
   return new Response(res.body, { headers: c.res.headers })
 }
 
-export async function handleGetAnalysis(c: Context<HonoEnv>): Promise<Response> {
+export async function handleGetAnalysis(
+  c: Context<HonoEnv>,
+): Promise<Response> {
   const user = c.get('user')
   const token = await getGrainToken(user.id)
   if (!token) {

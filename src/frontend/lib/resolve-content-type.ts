@@ -13,7 +13,8 @@ const EXT_TO_TYPE: Record<string, string> = {
 }
 
 export function resolveContentType(file: File): string {
-  if (file.type.startsWith('audio/') || file.type.startsWith('video/')) return file.type
+  if (file.type.startsWith('audio/') || file.type.startsWith('video/'))
+    return file.type
   const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
   return EXT_TO_TYPE[ext] ?? ''
 }

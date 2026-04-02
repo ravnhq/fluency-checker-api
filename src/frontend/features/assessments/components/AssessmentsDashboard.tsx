@@ -31,6 +31,9 @@ interface AssessmentsDashboardProps {
         },
   ) => Promise<void>
   onDeleteAssessment?: (id: string) => void
+  isCreating?: boolean
+  uploadProgress?: number | null
+  createError?: Error | null
 }
 
 export function AssessmentsDashboard({
@@ -39,6 +42,9 @@ export function AssessmentsDashboard({
   error,
   onCreateAssessment,
   onDeleteAssessment,
+  isCreating,
+  uploadProgress,
+  createError,
 }: AssessmentsDashboardProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [filterLevel, setFilterLevel] = useState<CefrLevel | null>(null)
@@ -93,6 +99,35 @@ export function AssessmentsDashboard({
             New Assessment
           </Button>
         </div>
+
+        {/* Upload progress bar — only shown while file is transferring to R2 */}
+        {uploadProgress !== null && uploadProgress !== undefined && (
+          <div className="mb-4 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950 px-4 py-3">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                Uploading…
+              </span>
+              <span className="text-xs tabular-nums text-indigo-500">
+                {uploadProgress}%
+              </span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-indigo-100 dark:bg-indigo-900 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-indigo-500 transition-all duration-200"
+                style={{ width: `${uploadProgress}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Mutation error banner */}
+        {createError && !isCreating && (
+          <div className="mb-4 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3">
+            <p className="text-xs font-medium text-red-700 dark:text-red-300">
+              Assessment failed: {createError.message}
+            </p>
+          </div>
+        )}
 
         <div className="flex items-center gap-2 mb-5">
           <div className="relative flex-1 max-w-sm">

@@ -27,7 +27,8 @@ function makeApp(user = DEFAULT_USER) {
   app.get('/assessments/:id', handleGetAssessment)
   app.delete('/assessments/:id', handleDeleteAssessment)
   app.onError((err, c) => {
-    if (err instanceof HTTPException) return c.json({ error: err.message }, err.status)
+    if (err instanceof HTTPException)
+      return c.json({ error: err.message }, err.status)
     return c.json({ error: 'Internal server error' }, 500)
   })
   return app
@@ -60,7 +61,11 @@ describe('GET /assessments', () => {
 
   it('returns seeded assessments', async () => {
     await insertAssessment(BASE_ASSESSMENT)
-    await insertAssessment({ ...BASE_ASSESSMENT, id: 'assess-2', candidateName: 'Bob' })
+    await insertAssessment({
+      ...BASE_ASSESSMENT,
+      id: 'assess-2',
+      candidateName: 'Bob',
+    })
 
     const app = makeApp()
     const res = await app.request('/assessments')
@@ -100,7 +105,9 @@ describe('DELETE /assessments/:id', () => {
 
   it('returns 404 when assessment not found', async () => {
     const app = makeApp()
-    const res = await app.request('/assessments/does-not-exist', { method: 'DELETE' })
+    const res = await app.request('/assessments/does-not-exist', {
+      method: 'DELETE',
+    })
     expect(res.status).toBe(404)
   })
 })

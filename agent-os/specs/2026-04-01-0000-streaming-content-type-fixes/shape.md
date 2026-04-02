@@ -3,6 +3,7 @@
 ## Scope
 
 Fix three correctness issues in the upload → assess pipeline:
+
 - Audio files from R2 buffered into heap memory (up to 200 MB) instead of written to disk like video
 - `file.type` is browser-provided and can be empty string — no client-side fallback to extension-based resolution
 - XHR upload errors show only HTTP status, not the R2/S3 XML error body that explains why

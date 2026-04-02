@@ -2,6 +2,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { Readable, PassThrough } from 'node:stream'
 import { EventEmitter } from 'node:events'
 
+import { extractAudioFromR2 } from './audio'
+import { getObjectStream } from './r2'
+
 const { mockSpawn } = vi.hoisted(() => ({ mockSpawn: vi.fn() }))
 
 vi.mock('./r2', () => ({
@@ -13,9 +16,6 @@ vi.mock('ffmpeg-static', () => ({ default: '/usr/bin/ffmpeg' }))
 vi.mock('node:child_process', () => ({
   spawn: mockSpawn,
 }))
-
-import { extractAudioFromR2 } from './audio'
-import { getObjectStream } from './r2'
 
 const mockedGetObjectStream = vi.mocked(getObjectStream)
 
@@ -54,7 +54,9 @@ describe('extractAudioFromR2 — audio content type', () => {
 
   it('does not emit extracting_audio SSE event for audio files', async () => {
     const stream = makeSSEStream()
-    mockedGetObjectStream.mockResolvedValue(makeReadable(new Uint8Array([0])) as never)
+    mockedGetObjectStream.mockResolvedValue(
+      makeReadable(new Uint8Array([0])) as never,
+    )
 
     await extractAudioFromR2(
       'recordings/user/uuid/clip.wav',
@@ -64,7 +66,9 @@ describe('extractAudioFromR2 — audio content type', () => {
     )
 
     expect(stream.writeSSE).not.toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.stringContaining('extracting_audio') }),
+      expect.objectContaining({
+        data: expect.stringContaining('extracting_audio'),
+      }),
     )
   })
 })
@@ -89,7 +93,9 @@ describe('extractAudioFromR2 — video content type', () => {
 
   it('emits extracting_audio SSE event for video files', async () => {
     setupFfmpegMock(new Uint8Array([10, 20, 30]))
-    mockedGetObjectStream.mockResolvedValue(makeReadable(new Uint8Array([0])) as never)
+    mockedGetObjectStream.mockResolvedValue(
+      makeReadable(new Uint8Array([0])) as never,
+    )
     const stream = makeSSEStream()
 
     await extractAudioFromR2(
@@ -100,14 +106,18 @@ describe('extractAudioFromR2 — video content type', () => {
     )
 
     expect(stream.writeSSE).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.stringContaining('extracting_audio') }),
+      expect.objectContaining({
+        data: expect.stringContaining('extracting_audio'),
+      }),
     )
   })
 
   it('returns ffmpeg output bytes for video files', async () => {
     const ffmpegOutput = new Uint8Array([10, 20, 30])
     setupFfmpegMock(ffmpegOutput)
-    mockedGetObjectStream.mockResolvedValue(makeReadable(new Uint8Array([0])) as never)
+    mockedGetObjectStream.mockResolvedValue(
+      makeReadable(new Uint8Array([0])) as never,
+    )
 
     const result = await extractAudioFromR2(
       'recordings/user/uuid/interview.mp4',
