@@ -52,7 +52,6 @@ export interface GrainParticipantStats {
 }
 
 export interface GrainRecordingAnalysis {
-  language: string
   participation: GrainParticipantStats[]
 }
 
