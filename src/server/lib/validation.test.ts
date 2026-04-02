@@ -47,6 +47,14 @@ describe('validateAssessR2Form', () => {
     const body = { ...valid, model: 'google/gemini-2.5-pro-preview' }
     expect(() => validateAssessR2Form(body)).not.toThrow()
   })
+
+  it.each([
+    'google/gemini-3-flash-preview',
+    'google/gemini-3.1-pro-preview',
+    'google/gemini-3.1-flash-lite-preview',
+  ])('accepts new audio model: %s', (model) => {
+    expect(() => validateAssessR2Form({ ...valid, model })).not.toThrow()
+  })
 })
 
 describe('validateGrainAssess', () => {
