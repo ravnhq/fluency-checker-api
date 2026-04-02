@@ -7,6 +7,7 @@ export const ALLOWED_PREFIXES = [
   'google/gemini-2.0-flash',
   'google/gemini-2.5-flash',
   'google/gemini-2.5-pro',
+  'google/gemini-3',
   // OpenAI — audio-capable models
   'openai/gpt-4o-audio',
   'openai/gpt-audio',
