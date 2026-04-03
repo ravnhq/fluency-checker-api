@@ -1,5 +1,6 @@
 import { generateText } from 'ai'
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
+import { jsonrepair } from 'jsonrepair'
 import { formatBytes } from '../../frontend/lib/format'
 import { buildSystemPrompt } from './prompt'
 import { extractAudioFromVideo, extractAudioFromR2 } from './audio'
@@ -54,7 +55,11 @@ export function extractJSON(text: string): unknown {
   const fenceMatch = raw.match(/^```(?:json)?\s*\n?([\s\S]*?)\n?```$/m)
   const jsonStr = fenceMatch ? fenceMatch[1].trim() : raw
 
-  return JSON.parse(jsonStr)
+  try {
+    return JSON.parse(jsonStr)
+  } catch {
+    return JSON.parse(jsonrepair(jsonStr))
+  }
 }
 
 interface BaseAssessOpts {
