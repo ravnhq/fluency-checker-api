@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const FIXTURES_DIR = resolve(__dirname, 'fixtures')
+const PROMPT_FILE = resolve(__dirname, '../src/server/services/system-prompt.txt')
 
 const VIDEO_EXTENSIONS = new Set(['.mp4', '.mov', '.mkv', '.webm', '.avi'])
 
@@ -66,7 +67,7 @@ function buildSystemPrompt(candidateName) {
     ? `The candidate's name is "${candidateName}". `
     : ''
   return readFileSync(
-    resolve(__dirname, 'prompts/system-raw.txt'),
+    PROMPT_FILE,
     'utf8',
   ).replace('{{nameClause}}', nameClause)
 }
