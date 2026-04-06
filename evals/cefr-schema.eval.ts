@@ -1,19 +1,28 @@
 /**
  * Schema eval — verifies that every model returns a valid, well-formed
- * AssessmentResult regardless of the transcript input.
+ * AssessmentResult for a real audio recording.
  *
- * These tests do NOT assert what level the model assigns; they assert that
- * the JSON is structurally correct and internally consistent:
+ * Asserts structure and internal consistency:
  *   - All 9 required dimension keys are present
- *   - Each dimension's numeric score falls within the expected range for its level
+ *   - Each dimension's numeric score falls within the range for its level
  *   - overallLevel is a valid CEFR code
+ *   - Every dimension summary is non-empty
+ *
+ * Place fixture files in evals/fixtures/ (see README for naming convention).
+ * Files are gitignored — copy your own recordings there before running.
  */
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { runEval, computeOverallLevel, SCORE_RANGES } from './lib/runner.js'
-import type { CefrLevel } from './lib/runner.js'
+import {
+  runEval,
+  computeOverallLevel,
+  SCORE_RANGES
+  
+} from './lib/runner.js'
+import type {CefrLevel} from './lib/runner.js';
 
+/** Audio-capable models via OpenRouter */
 const MODELS = [
   'google/gemini-2.0-flash-001',
   'google/gemini-2.5-flash-preview',
@@ -31,17 +40,21 @@ const REQUIRED_DIMENSIONS = [
   'taskAchievement',
 ] as const
 
+const CEFR_LEVELS: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
+
+const FIXTURES_DIR = resolve(import.meta.dirname, 'fixtures')
+
+const b1AudioFile = resolve(FIXTURES_DIR, 'interview-b1.mp4')
 const b1Transcript = readFileSync(
-  resolve(import.meta.dirname, 'fixtures/transcript-b1.txt'),
+  resolve(FIXTURES_DIR, 'transcript-b1.txt'),
   'utf8',
 )
-
-const CEFR_LEVELS: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
 
 describe.each(MODELS)('schema — %s', (model) => {
   it('returns all required dimension keys', async () => {
     const { result } = await runEval({
       model,
+      audioFile: b1AudioFile,
       transcript: b1Transcript,
       candidateName: 'Carlos',
     })
@@ -54,6 +67,7 @@ describe.each(MODELS)('schema — %s', (model) => {
   it('each dimension score is within the numeric range for its level', async () => {
     const { result } = await runEval({
       model,
+      audioFile: b1AudioFile,
       transcript: b1Transcript,
       candidateName: 'Carlos',
     })
@@ -74,6 +88,7 @@ describe.each(MODELS)('schema — %s', (model) => {
   it('overallLevel is a valid CEFR code', async () => {
     const { result } = await runEval({
       model,
+      audioFile: b1AudioFile,
       transcript: b1Transcript,
       candidateName: 'Carlos',
     })
@@ -81,9 +96,10 @@ describe.each(MODELS)('schema — %s', (model) => {
     expect(CEFR_LEVELS).toContain(result.overallLevel)
   })
 
-  it('computeOverallLevel matches the median of dimension scores', async () => {
+  it('computeOverallLevel is consistent with dimension scores', async () => {
     const { result } = await runEval({
       model,
+      audioFile: b1AudioFile,
       transcript: b1Transcript,
       candidateName: 'Carlos',
     })
@@ -91,14 +107,13 @@ describe.each(MODELS)('schema — %s', (model) => {
     const computed = computeOverallLevel(
       result.scores as Record<string, { level: string }>,
     )
-    // The server recomputes overallLevel — it should match or be one step off
-    // (model may set a different value before server correction)
     expect(CEFR_LEVELS).toContain(computed)
   })
 
   it('each dimension summary is non-empty', async () => {
     const { result } = await runEval({
       model,
+      audioFile: b1AudioFile,
       transcript: b1Transcript,
       candidateName: 'Carlos',
     })

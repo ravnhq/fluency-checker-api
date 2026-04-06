@@ -1,6 +1,10 @@
 # promptfoo multi-model comparison for CEFR assessment prompt quality.
 #
-# Runs the same transcripts across multiple models and compares:
+# Uses a custom provider (provider.mjs) that mirrors the production pipeline:
+# reads a local audio/video fixture, extracts MP3 via ffmpeg if needed,
+# and sends audio bytes + transcript to the model via OpenRouter.
+#
+# Runs the same recordings across multiple models and compares:
 #   - Schema validity
 #   - Score calibration (no inflation to C1/C2)
 #   - Which model produces the most useful evidence summaries
@@ -10,29 +14,35 @@
 #   pnpm eval:view             # open local web UI
 #
 # Requires OPENROUTER_API_KEY in the environment.
+# Place fixture files in evals/fixtures/ (gitignored — see README).
 
 description: CEFR assessment prompt — multi-model comparison
 
 providers:
-  - id: openrouter:google/gemini-2.0-flash-001
+  - id: file://provider.mjs
+    config:
+      modelId: google/gemini-2.0-flash-001
     label: Gemini 2.0 Flash
-  - id: openrouter:google/gemini-2.5-flash-preview
+  - id: file://provider.mjs
+    config:
+      modelId: google/gemini-2.5-flash-preview
     label: Gemini 2.5 Flash
-  - id: openrouter:openai/gpt-4o-audio-preview
-    label: GPT-4o Audio
 
+# The provider builds its own messages — this prompt is a no-op placeholder.
 prompts:
-  - id: file://prompts/system.txt
-    label: CEFR system prompt
+  - assess
 
 defaultTest:
   options:
-    provider: openrouter:google/gemini-2.5-flash-preview # judge model
+    provider:
+      id: openrouter:google/gemini-2.5-flash-preview
+      config: {}
 
 tests:
   - description: B1 candidate — schema validity
     vars:
-      transcript: file://fixtures/transcript-b1.txt
+      audioFile: interview-b1.mp4
+      transcript: file://transcript-b1.txt
       candidateName: Carlos
     assert:
       - type: is-json
@@ -62,7 +72,8 @@ tests:
 
   - description: B1 candidate — no inflation
     vars:
-      transcript: file://fixtures/transcript-b1.txt
+      audioFile: interview-b1.mp4
+      transcript: file://transcript-b1.txt
       candidateName: Carlos
     assert:
       - type: javascript
@@ -90,7 +101,8 @@ tests:
 
   - description: B2 candidate — no inflation, appropriate elevation
     vars:
-      transcript: file://fixtures/transcript-b2.txt
+      audioFile: interview-b2.mp4
+      transcript: file://transcript-b2.txt
       candidateName: Candidate
     assert:
       - type: javascript
@@ -118,7 +130,8 @@ tests:
 
   - description: Model comparison — which model follows evidence requirements best
     vars:
-      transcript: file://fixtures/transcript-b2.txt
+      audioFile: interview-b2.mp4
+      transcript: file://transcript-b2.txt
       candidateName: Candidate
     assert:
       - type: select-best
