@@ -14,6 +14,9 @@ function AssessmentsPage() {
     isLoading,
     error,
     createAssessment,
+    isCreating,
+    uploadProgress,
+    createError,
     deleteAssessment,
   } = useAssessments()
 
@@ -21,9 +24,12 @@ function AssessmentsPage() {
     <AssessmentsDashboard
       assessments={assessments}
       isLoading={isLoading}
-      error={error as Error | null}
+      error={error}
       onCreateAssessment={createAssessment}
       onDeleteAssessment={deleteAssessment}
+      isCreating={isCreating}
+      uploadProgress={uploadProgress}
+      createError={createError}
     />
   )
 }

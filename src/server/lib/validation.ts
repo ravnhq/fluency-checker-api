@@ -1,5 +1,13 @@
 import { z } from 'zod/v4'
 import { HTTPException } from 'hono/http-exception'
+import { ALLOWED_PREFIXES } from '../services/models'
+
+const modelSchema = z
+  .string()
+  .min(1)
+  .refine((m) => ALLOWED_PREFIXES.some((p) => m.startsWith(p)), {
+    message: 'Model is not supported',
+  })
 
 const MAX_FILE_SIZE = 200 * 1024 * 1024 // 200 MB
 
@@ -13,7 +21,7 @@ const AssessFormSchema = z.object({
       message: `File size must be under ${MAX_FILE_SIZE / 1024 / 1024}MB`,
     }),
   transcript: z.string().trim().min(1, 'No transcript provided'),
-  model: z.string().min(1),
+  model: modelSchema,
   candidateName: z.string().default(''),
   debug: z.boolean().default(false),
 })
@@ -45,7 +53,7 @@ const AssessR2FormSchema = z.object({
   // contentType is now server-authoritative (taken from the upload intent)
   contentType: z.string().optional(),
   transcript: z.string().trim().min(1, 'No transcript provided'),
-  model: z.string().min(1),
+  model: modelSchema,
   candidateName: z.string().default(''),
   debug: z.boolean().default(false),
 })
@@ -64,9 +72,8 @@ export function validateAssessR2Form(body: unknown): AssessR2FormData {
 // ── Grain source validation ───────────────────────────────────────────
 
 const GrainAssessSchema = z.object({
-  sourceType: z.literal('grain'),
   grainRecordingId: z.string().min(1, 'Grain recording ID is required'),
-  model: z.string().min(1),
+  model: modelSchema,
   candidateName: z.string().default(''),
   debug: z.boolean().default(false),
 })

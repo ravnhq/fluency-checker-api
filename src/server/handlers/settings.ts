@@ -8,13 +8,17 @@ const GRAIN_KEYS = [
   'grain_last_verified',
 ] as const
 
-export async function handleGetSettings(c: Context<HonoEnv>): Promise<Response> {
+export async function handleGetSettings(
+  c: Context<HonoEnv>,
+): Promise<Response> {
   const user = c.get('user')
   const values = await getSettings([...GRAIN_KEYS], user.id)
   return c.json(values)
 }
 
-export async function handlePutSettings(c: Context<HonoEnv>): Promise<Response> {
+export async function handlePutSettings(
+  c: Context<HonoEnv>,
+): Promise<Response> {
   const user = c.get('user')
   const body = await c.req.json<Record<string, string | null>>()
 
@@ -27,7 +31,9 @@ export async function handlePutSettings(c: Context<HonoEnv>): Promise<Response> 
   return c.json(values)
 }
 
-export async function handleVerifyGrain(c: Context<HonoEnv>): Promise<Response> {
+export async function handleVerifyGrain(
+  c: Context<HonoEnv>,
+): Promise<Response> {
   const user = c.get('user')
   const { token } = await c.req.json<{ token: string }>()
 

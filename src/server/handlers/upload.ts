@@ -34,14 +34,19 @@ export function sanitizeFileName(raw: string): string {
   const rawBase = dotIsExtension ? raw.slice(0, lastDot) : raw
   const rawExt = dotIsExtension ? raw.slice(lastDot + 1) : ''
 
-  const ext = rawExt.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10)
+  const ext = rawExt
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .slice(0, 10)
   // Dots are intentionally excluded from the base allowlist to prevent path traversal
   const base = rawBase.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80) || 'file'
 
   return ext ? `${base}.${ext}` : base
 }
 
-export async function handleGetUploadUrl(c: Context<HonoEnv>): Promise<Response> {
+export async function handleGetUploadUrl(
+  c: Context<HonoEnv>,
+): Promise<Response> {
   const raw = {
     fileName: c.req.query('fileName') ?? '',
     contentType: c.req.query('contentType') ?? '',
@@ -60,7 +65,11 @@ export async function handleGetUploadUrl(c: Context<HonoEnv>): Promise<Response>
   const objectKey = `recordings/${user.id}/${crypto.randomUUID()}/${safeFileName}`
 
   const expiresAt = new Date(Date.now() + EXPIRY_SECONDS * 1000).toISOString()
-  const uploadUrl = await createUploadUrl(objectKey, contentType, EXPIRY_SECONDS)
+  const uploadUrl = await createUploadUrl(
+    objectKey,
+    contentType,
+    EXPIRY_SECONDS,
+  )
 
   await createUploadIntent({
     id: crypto.randomUUID(),

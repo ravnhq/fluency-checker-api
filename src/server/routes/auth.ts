@@ -2,16 +2,16 @@ import { Hono } from 'hono'
 import { setCookie, deleteCookie, getCookie } from 'hono/cookie'
 import { eq } from 'drizzle-orm'
 import { db } from '../db/index'
-import { users, sessions } from '../db/schema'
-
-const app = new Hono()
-
-const SESSION_MAX_AGE = 60 * 60 * 24 * 30 // 30 days in seconds
+import { users, sessions } from '../db/schema' // 30 days in seconds
 
 // The canonical public URL of the app.
 // - Dev:  http://localhost:8081 (Vite dev server, proxies /api/* → 8082)
 // - Prod: https://<cloudfront-domain> (set via CORS_ORIGIN env var by Terraform)
 import { env } from '../config/env'
+
+const app = new Hono()
+
+const SESSION_MAX_AGE = 60 * 60 * 24 * 30
 
 const APP_URL = env.CORS_ORIGIN.replace(/\/$/, '')
 
@@ -76,8 +76,8 @@ app.get('/google', async (c) => {
 
     const profile = (await profileRes.json()) as {
       sub: string
-      email: string
-      name: string
+      email?: string | null
+      name?: string | null
       picture?: string
     }
 

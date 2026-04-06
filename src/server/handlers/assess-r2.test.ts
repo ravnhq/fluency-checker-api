@@ -3,10 +3,9 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { cleanDb, seedUser } from '../test/helpers'
 import { createUploadIntent } from '../db/repository'
-import { handleAssess } from './assess'
+import { handleAssessR2 } from './assess-r2'
 import type { HonoEnv } from '../types/index'
 
-// Mock the heavy services so tests don't need real R2/LLM credentials
 vi.mock('../services/r2', () => ({
   getObjectStream: vi.fn(),
   createUploadUrl: vi.fn(),
@@ -33,9 +32,10 @@ function makeApp(user = DEFAULT_USER) {
     c.set('user', user)
     return next()
   })
-  app.post('/assess', handleAssess)
+  app.post('/assess/r2', handleAssessR2)
   app.onError((err, c) => {
-    if (err instanceof HTTPException) return c.json({ error: err.message }, err.status)
+    if (err instanceof HTTPException)
+      return c.json({ error: err.message }, err.status)
     return c.json({ error: 'Internal server error' }, 500)
   })
   return app
@@ -50,7 +50,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe('POST /assess — R2 flow', () => {
+describe('POST /assess/r2', () => {
   const validR2Body = {
     objectKey: 'recordings/test-user-1/uuid/interview.mp4',
     originalFileName: 'interview.mp4',
@@ -61,7 +61,7 @@ describe('POST /assess — R2 flow', () => {
 
   it('returns 403 when objectKey was not issued to the user', async () => {
     const app = makeApp()
-    const res = await app.request('/assess', {
+    const res = await app.request('/assess/r2', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(validR2Body),
@@ -73,7 +73,6 @@ describe('POST /assess — R2 flow', () => {
 
   it('returns 403 when the intent belongs to a different user', async () => {
     const FUTURE = new Date(Date.now() + 900_000).toISOString()
-    // Seed a second user and create an intent owned by them
     await seedUser({ id: 'other-user', email: 'other@example.com' })
     await createUploadIntent({
       id: 'intent-1',
@@ -84,8 +83,8 @@ describe('POST /assess — R2 flow', () => {
       expiresAt: FUTURE,
     })
 
-    const app = makeApp() // logged in as test-user-1
-    const res = await app.request('/assess', {
+    const app = makeApp()
+    const res = await app.request('/assess/r2', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(validR2Body),
@@ -105,11 +104,56 @@ describe('POST /assess — R2 flow', () => {
     })
 
     const app = makeApp()
-    const res = await app.request('/assess', {
+    const res = await app.request('/assess/r2', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(validR2Body),
     })
     expect(res.status).toBe(403)
+  })
+
+  it('returns 400 for an unsupported model', async () => {
+    const app = makeApp()
+    const res = await app.request('/assess/r2', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...validR2Body,
+        model: 'anthropic/claude-3-opus',
+      }),
+    })
+    expect(res.status).toBe(400)
+    const body = await res.json()
+    expect(body.error).toMatch(/Model is not supported/)
+  })
+
+  it('returns 400 when objectKey is missing', async () => {
+    const app = makeApp()
+    const res = await app.request('/assess/r2', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...validR2Body, objectKey: '' }),
+    })
+    expect(res.status).toBe(400)
+  })
+
+  it('returns 400 when transcript is whitespace-only', async () => {
+    const app = makeApp()
+    const res = await app.request('/assess/r2', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...validR2Body, transcript: '   ' }),
+    })
+    expect(res.status).toBe(400)
+  })
+
+  it('returns 400 when originalFileName is missing', async () => {
+    const app = makeApp()
+    const res = await app.request('/assess/r2', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...validR2Body, originalFileName: '' }),
+    })
+    expect(res.status).toBe(400)
   })
 })

@@ -4,14 +4,14 @@ An AI-powered English fluency assessment tool for technical interviews. Upload o
 
 ## Stack
 
-| Layer | Tech |
-|---|---|
+| Layer    | Tech                                                              |
+| -------- | ----------------------------------------------------------------- |
 | Frontend | React 19, TanStack Router, TanStack Query, shadcn/ui, Tailwind v4 |
-| Backend | Hono on Node.js (`@hono/node-server`) |
-| Database | PostgreSQL via Drizzle ORM |
-| AI | OpenRouter (Gemini, GPT-4o audio models) |
-| Storage | Cloudflare R2 (S3-compatible) |
-| Auth | Google OAuth via `@hono/oauth-providers` |
+| Backend  | Hono on Node.js (`@hono/node-server`)                             |
+| Database | PostgreSQL via Drizzle ORM                                        |
+| AI       | OpenRouter (Gemini, GPT-4o audio models)                          |
+| Storage  | Cloudflare R2 (S3-compatible)                                     |
+| Auth     | Google OAuth via `@hono/oauth-providers`                          |
 
 ## Getting Started
 
@@ -23,15 +23,38 @@ pnpm dev               # starts Vite (port 8081) + Hono API (port 8082) concurre
 
 ### Required environment variables
 
-| Variable | Description |
-|---|---|
-| `OPENROUTER_API_KEY` | OpenRouter API key for LLM access |
-| `R2_ACCOUNT_ID` | Cloudflare R2 account ID |
-| `R2_ACCESS_KEY_ID` | R2 access key |
-| `R2_SECRET_ACCESS_KEY` | R2 secret key |
-| `R2_BUCKET` | R2 bucket name |
-| `GOOGLE_CLIENT_ID` | Google OAuth client ID |
-| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret |
+| Variable               | Description                       |
+| ---------------------- | --------------------------------- |
+| `OPENROUTER_API_KEY`   | OpenRouter API key for LLM access |
+| `R2_ACCOUNT_ID`        | Cloudflare R2 account ID          |
+| `R2_ACCESS_KEY_ID`     | R2 access key                     |
+| `R2_SECRET_ACCESS_KEY` | R2 secret key                     |
+| `R2_BUCKET`            | R2 bucket name                    |
+| `GOOGLE_CLIENT_ID`     | Google OAuth client ID            |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret        |
+
+## R2 Bucket Configuration
+
+### CORS rule
+
+The bucket must allow PUT requests from the browser. Apply this CORS rule in the Cloudflare dashboard (**R2 → your bucket → Settings → CORS**):
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://your-domain.com"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["Content-Type"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+> During local development use `http://localhost:8081` as the allowed origin.
+
+### Object lifecycle policy
+
+Add a lifecycle rule on the `recordings/` prefix with a **7-day TTL**. This automatically cleans up orphaned files (e.g. from failed or abandoned assessments) so storage costs stay bounded.
 
 ## Scripts
 
@@ -89,6 +112,7 @@ pnpm test
 ```
 
 On first run, the global setup will:
+
 1. Start `docker compose up -d`
 2. Create a `fluency_test` database
 3. Run all Drizzle migrations against it
@@ -97,12 +121,12 @@ Subsequent runs skip Docker startup if the container is already running.
 
 ### Test structure
 
-| Layer | File |
-|---|---|
-| Pure functions | `services/grain.test.ts`, `services/assessment.test.ts`, `services/prompt.test.ts` |
-| Validators | `lib/validation.test.ts` |
-| Repository (real DB) | `db/repository.test.ts` |
-| Handlers (real DB) | `handlers/me.test.ts`, `handlers/assessments.test.ts`, `handlers/models.test.ts`, `handlers/upload.test.ts` |
+| Layer                | File                                                                                                        |
+| -------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Pure functions       | `services/grain.test.ts`, `services/assessment.test.ts`, `services/prompt.test.ts`                          |
+| Validators           | `lib/validation.test.ts`                                                                                    |
+| Repository (real DB) | `db/repository.test.ts`                                                                                     |
+| Handlers (real DB)   | `handlers/me.test.ts`, `handlers/assessments.test.ts`, `handlers/models.test.ts`, `handlers/upload.test.ts` |
 
 Each DB test calls `cleanDb()` in `beforeEach` to truncate all tables, then seeds the required fixtures. Tests are isolated and can run in any order.
 

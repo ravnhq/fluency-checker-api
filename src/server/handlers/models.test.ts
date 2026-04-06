@@ -44,7 +44,9 @@ describe('GET /models', () => {
     expect(res.status).toBe(200)
     const body = await res.json()
     // openai/gpt-4o is not in ALLOWED_PREFIXES, so it should be filtered out
-    expect(body.models.every((m: { id: string }) => m.id.startsWith('google/'))).toBe(true)
+    expect(
+      body.models.every((m: { id: string }) => m.id.startsWith('google/')),
+    ).toBe(true)
     expect(body.models).toHaveLength(2)
   })
 })

@@ -1,4 +1,4 @@
-import { streamSSE } from 'hono/streaming'
+import type { streamSSE } from 'hono/streaming'
 
 export type SSEStream = Parameters<Parameters<typeof streamSSE>[1]>[0]
 

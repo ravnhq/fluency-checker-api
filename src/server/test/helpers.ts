@@ -1,5 +1,11 @@
 import { db } from '../db/index'
-import { settings, assessments, sessions, users, uploadIntents } from '../db/schema'
+import {
+  settings,
+  assessments,
+  sessions,
+  users,
+  uploadIntents,
+} from '../db/schema'
 
 export const TEST_USER = {
   id: 'test-user-1',

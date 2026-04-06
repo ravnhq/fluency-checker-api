@@ -47,9 +47,21 @@ describe('insertAssessment / getAssessment', () => {
 
 describe('listAssessments', () => {
   beforeEach(async () => {
-    await insertAssessment({ ...BASE_ASSESSMENT, id: 'assess-1', candidateName: 'Alice' })
-    await insertAssessment({ ...BASE_ASSESSMENT, id: 'assess-2', candidateName: 'Bob' })
-    await insertAssessment({ ...BASE_ASSESSMENT, id: 'assess-3', candidateName: 'Carol' })
+    await insertAssessment({
+      ...BASE_ASSESSMENT,
+      id: 'assess-1',
+      candidateName: 'Alice',
+    })
+    await insertAssessment({
+      ...BASE_ASSESSMENT,
+      id: 'assess-2',
+      candidateName: 'Bob',
+    })
+    await insertAssessment({
+      ...BASE_ASSESSMENT,
+      id: 'assess-3',
+      candidateName: 'Carol',
+    })
     // Complete one of them
     await completeAssessment('assess-2', JSON.stringify({ overallLevel: 'B2' }))
   })
@@ -61,23 +73,35 @@ describe('listAssessments', () => {
   })
 
   it('filters by status', async () => {
-    const { data, total } = await listAssessments({ status: 'completed' }, 'test-user-1')
+    const { data, total } = await listAssessments(
+      { status: 'completed' },
+      'test-user-1',
+    )
     expect(data).toHaveLength(1)
     expect(total).toBe(1)
     expect(data[0].candidateName).toBe('Bob')
   })
 
   it('filters by candidateName (partial match)', async () => {
-    const { data, total } = await listAssessments({ candidateName: 'Ali' }, 'test-user-1')
+    const { data, total } = await listAssessments(
+      { candidateName: 'Ali' },
+      'test-user-1',
+    )
     expect(data).toHaveLength(1)
     expect(total).toBe(1)
     expect(data[0].candidateName).toBe('Alice')
   })
 
   it('respects limit and offset', async () => {
-    const { data } = await listAssessments({ limit: 2, offset: 0 }, 'test-user-1')
+    const { data } = await listAssessments(
+      { limit: 2, offset: 0 },
+      'test-user-1',
+    )
     expect(data).toHaveLength(2)
-    const { data: page2 } = await listAssessments({ limit: 2, offset: 2 }, 'test-user-1')
+    const { data: page2 } = await listAssessments(
+      { limit: 2, offset: 2 },
+      'test-user-1',
+    )
     expect(page2).toHaveLength(1)
   })
 
@@ -171,31 +195,46 @@ describe('createUploadIntent / consumeUploadIntent', () => {
 
   it('consume returns stored metadata and marks as used', async () => {
     await createUploadIntent(BASE_INTENT)
-    const result = await consumeUploadIntent(BASE_INTENT.objectKey, 'test-user-1')
+    const result = await consumeUploadIntent(
+      BASE_INTENT.objectKey,
+      'test-user-1',
+    )
     expect(result).toEqual({ contentType: 'video/mp4', fileSize: 1024 })
   })
 
   it('returns null when objectKey not found', async () => {
-    const result = await consumeUploadIntent('recordings/missing/key.mp4', 'test-user-1')
+    const result = await consumeUploadIntent(
+      'recordings/missing/key.mp4',
+      'test-user-1',
+    )
     expect(result).toBeNull()
   })
 
   it('returns null when userId does not match (isolation)', async () => {
     await createUploadIntent(BASE_INTENT)
-    const result = await consumeUploadIntent(BASE_INTENT.objectKey, 'other-user')
+    const result = await consumeUploadIntent(
+      BASE_INTENT.objectKey,
+      'other-user',
+    )
     expect(result).toBeNull()
   })
 
   it('returns null when intent has expired', async () => {
     await createUploadIntent({ ...BASE_INTENT, expiresAt: PAST })
-    const result = await consumeUploadIntent(BASE_INTENT.objectKey, 'test-user-1')
+    const result = await consumeUploadIntent(
+      BASE_INTENT.objectKey,
+      'test-user-1',
+    )
     expect(result).toBeNull()
   })
 
   it('returns null when already consumed (idempotency)', async () => {
     await createUploadIntent(BASE_INTENT)
     await consumeUploadIntent(BASE_INTENT.objectKey, 'test-user-1') // first call succeeds
-    const second = await consumeUploadIntent(BASE_INTENT.objectKey, 'test-user-1')
+    const second = await consumeUploadIntent(
+      BASE_INTENT.objectKey,
+      'test-user-1',
+    )
     expect(second).toBeNull()
   })
 })
