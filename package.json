@@ -20,7 +20,11 @@
     "start": "node --env-file=.env --import tsx/esm src/server/index.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/server/db/migrate.ts",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "eval": "vitest run --config evals/vitest.config.ts",
+    "eval:watch": "vitest --config evals/vitest.config.ts",
+    "eval:compare": "npx promptfoo@latest eval --config evals/promptfooconfig.yaml",
+    "eval:view": "npx promptfoo@latest view"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1015.0",
