@@ -49,7 +49,7 @@ Evals are isolated in `evals/` — no Docker, no DB, no ffmpeg. Only `OPENROUTER
 
 ### promptfoo comparison (`pnpm eval:compare`)
 
-Runs the same transcripts across multiple models (Gemini 2.0 Flash, Gemini 2.5 Flash, GPT-4o Audio) and compares:
+Runs the same recordings across multiple models (Gemini 3 Flash, Gemini 3.1 Pro, GPT Audio, GPT Audio Mini) and compares:
 
 - Schema validity assertions (is-json, all dimensions, scores in range)
 - Anti-inflation checks (no C1/C2 for B1 transcript)
@@ -66,7 +66,10 @@ Add `.txt` files to `evals/fixtures/`. Reference them in `promptfooconfig.yaml` 
 
 Defined in `cefr-schema.eval.ts` and `cefr-level.eval.ts`:
 
-- `google/gemini-2.0-flash-001`
-- `google/gemini-2.5-flash-preview`
+- `google/gemini-3-flash-preview`
+- `google/gemini-3.1-pro-preview`
+- `openai/gpt-audio`
+
+promptfoo also includes `openai/gpt-audio-mini` for cost comparison.
 
 To add a model, append its OpenRouter ID to the `MODELS` array in both eval files.

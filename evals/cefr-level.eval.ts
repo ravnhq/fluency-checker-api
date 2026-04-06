@@ -24,8 +24,9 @@ function cefrIndex(level: CefrLevel): number {
 
 /** Audio-capable models via OpenRouter */
 const MODELS = [
-  'google/gemini-2.0-flash-001',
-  'google/gemini-2.5-flash-preview',
+  'google/gemini-3-flash-preview',
+  'google/gemini-3.1-pro-preview',
+  'openai/gpt-audio',
 ]
 
 const FIXTURES_DIR = resolve(import.meta.dirname, 'fixtures')

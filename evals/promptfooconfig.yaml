@@ -21,12 +21,20 @@ description: CEFR assessment prompt — multi-model comparison
 providers:
   - id: file://provider.mjs
     config:
-      modelId: google/gemini-2.0-flash-001
-    label: Gemini 2.0 Flash
+      modelId: google/gemini-3-flash-preview
+    label: Gemini 3 Flash
   - id: file://provider.mjs
     config:
-      modelId: google/gemini-2.5-flash-preview
-    label: Gemini 2.5 Flash
+      modelId: google/gemini-3.1-pro-preview
+    label: Gemini 3.1 Pro
+  - id: file://provider.mjs
+    config:
+      modelId: openai/gpt-audio
+    label: GPT Audio
+  - id: file://provider.mjs
+    config:
+      modelId: openai/gpt-audio-mini
+    label: GPT Audio Mini
 
 # The provider builds its own messages — this prompt is a no-op placeholder.
 prompts:
@@ -35,7 +43,7 @@ prompts:
 defaultTest:
   options:
     provider:
-      id: openrouter:google/gemini-2.5-flash-preview
+      id: openrouter:google/gemini-3.1-pro-preview
       config: {}
 
 tests:
