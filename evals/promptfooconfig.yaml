@@ -1,0 +1,153 @@
+# promptfoo multi-model comparison for CEFR assessment prompt quality.
+#
+# Uses a custom provider (provider.mjs) that mirrors the production pipeline:
+# reads a local audio/video fixture, extracts MP3 via ffmpeg if needed,
+# and sends audio bytes + transcript to the model via OpenRouter.
+#
+# Runs the same recordings across multiple models and compares:
+#   - Schema validity
+#   - Score calibration (no inflation to C1/C2)
+#   - Which model produces the most useful evidence summaries
+#
+# Usage:
+#   pnpm eval:compare          # run all evals
+#   pnpm eval:view             # open local web UI
+#
+# Requires OPENROUTER_API_KEY in the environment.
+# Place fixture files in evals/fixtures/ (gitignored — see README).
+
+description: CEFR assessment prompt — multi-model comparison
+
+providers:
+  - id: file://provider.mjs
+    config:
+      modelId: google/gemini-3-flash-preview
+    label: Gemini 3 Flash
+  - id: file://provider.mjs
+    config:
+      modelId: google/gemini-3.1-pro-preview
+    label: Gemini 3.1 Pro
+  - id: file://provider.mjs
+    config:
+      modelId: openai/gpt-audio
+    label: GPT Audio
+  - id: file://provider.mjs
+    config:
+      modelId: openai/gpt-audio-mini
+    label: GPT Audio Mini
+
+# The provider builds its own messages — this prompt is a no-op placeholder.
+prompts:
+  - assess
+
+defaultTest:
+  options:
+    provider:
+      id: openrouter:google/gemini-3.1-pro-preview
+      config: {}
+
+tests:
+  - description: B1 candidate — schema validity
+    vars:
+      audioFile: interview-b1.mp4
+      transcript: file://transcript-b1.txt
+      candidateName: Carlos
+    assert:
+      - type: is-json
+        metric: schema/valid-json
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const levels = ['A1','A2','B1','B2','C1','C2']
+          const r = JSON.parse(output)
+          return levels.includes(r.overallLevel)
+        metric: schema/valid-overall-level
+      - type: javascript
+        value: |
+          // Scores must fall within the numeric range for their level
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => {
+            const [min, max] = ranges[d.level] ?? [0, 100]
+            return d.score >= min && d.score <= max
+          })
+        metric: schema/scores-in-range
+
+  - description: B1 candidate — no inflation
+    vars:
+      audioFile: interview-b1.mp4
+      transcript: file://transcript-b1.txt
+      candidateName: Carlos
+    assert:
+      - type: javascript
+        value: |
+          const order = ['A1','A2','B1','B2','C1','C2']
+          const r = JSON.parse(output)
+          // Compute median level from dimension scores
+          const levels = Object.values(r.scores)
+            .map(d => order.indexOf(d.level))
+            .filter(i => i >= 0)
+            .sort((a,b) => a-b)
+          const mid = Math.floor(levels.length / 2)
+          const median = levels.length % 2 === 1
+            ? levels[mid]
+            : Math.min(levels[mid-1], levels[mid])
+          return median <= order.indexOf('B2')
+        metric: calibration/no-inflation-b1
+      - type: llm-rubric
+        value: >
+          The assessment should assign an overall level of B1 or B2.
+          It must NOT assign C1 or C2 to a candidate who makes systematic
+          grammar errors (missing articles, wrong prepositions, incorrect
+          tense usage) and relies on high-frequency vocabulary.
+        metric: calibration/rubric-b1
+
+  - description: B2 candidate — no inflation, appropriate elevation
+    vars:
+      audioFile: interview-b2.mp4
+      transcript: file://transcript-b2.txt
+      candidateName: Candidate
+    assert:
+      - type: javascript
+        value: |
+          const order = ['A1','A2','B1','B2','C1','C2']
+          const r = JSON.parse(output)
+          const levels = Object.values(r.scores)
+            .map(d => order.indexOf(d.level))
+            .filter(i => i >= 0)
+            .sort((a,b) => a-b)
+          const mid = Math.floor(levels.length / 2)
+          const median = levels.length % 2 === 1
+            ? levels[mid]
+            : Math.min(levels[mid-1], levels[mid])
+          // B2 transcript should not be deflated below B1 or inflated to C2
+          return median >= order.indexOf('B1') && median <= order.indexOf('C1')
+        metric: calibration/reasonable-range-b2
+      - type: llm-rubric
+        value: >
+          The assessment should assign an overall level of B2 or C1 for a
+          candidate who speaks fluently on technical topics, uses varied
+          vocabulary including collocations, and communicates complex ideas
+          effectively with only occasional grammatical imprecision.
+        metric: calibration/rubric-b2
+
+  - description: Model comparison — which model follows evidence requirements best
+    vars:
+      audioFile: interview-b2.mp4
+      transcript: file://transcript-b2.txt
+      candidateName: Candidate
+    assert:
+      - type: select-best
+        value: >
+          Select the response that best follows these evidence requirements:
+          each dimension summary must include (1) 2-3 direct quotes from the
+          candidate, (2) an explanation of what each quote demonstrates, and
+          (3) a concrete description of what the candidate would need to reach
+          the next CEFR level. Prefer responses that cite specific utterances
+          rather than paraphrasing.
+        metric: quality/evidence-adherence
