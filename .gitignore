@@ -13,6 +13,17 @@ __unconfig*
 todos.json
 data/
 
+# Eval fixture recordings (large binary files — copy your own)
+evals/fixtures/*.mp4
+evals/fixtures/*.mov
+evals/fixtures/*.mkv
+evals/fixtures/*.webm
+evals/fixtures/*.avi
+evals/fixtures/*.mp3
+evals/fixtures/*.wav
+evals/fixtures/*.m4a
+evals/fixtures/*.ogg
+
 # Terraform (gcp + aws)
 infra/**/terraform/.terraform/
 infra/**/terraform/.terraform.lock.hcl
