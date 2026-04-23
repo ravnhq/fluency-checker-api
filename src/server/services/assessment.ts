@@ -33,8 +33,16 @@ const openrouter = createOpenRouter({
  * Map raw infrastructure errors to short, user-safe messages.
  * The real error is always logged to the server console before this is called.
  */
-function toUserError(err: unknown): string {
+export function toUserError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err)
+
+  // LLM / OpenRouter errors — checked before generic "not found" patterns
+  if (/user not found/i.test(msg))
+    return 'AI provider credentials are invalid — please contact support.'
+  if (/model not found/i.test(msg))
+    return 'The selected model is unavailable — please choose a different model.'
+  if (/rate limit/i.test(msg))
+    return 'AI provider rate limit reached — please try again in a moment.'
 
   // R2 / S3 credential or permission errors
   if (/signature|signing method|secret access key/i.test(msg))
@@ -51,14 +59,6 @@ function toUserError(err: unknown): string {
     return 'Failed to retrieve the Grain recording — check that it is still accessible.'
   if (/grain recording has no transcript/i.test(msg))
     return 'No transcript found for this Grain recording.'
-
-  // LLM / OpenRouter errors
-  if (/user not found/i.test(msg))
-    return 'AI provider credentials are invalid — please contact support.'
-  if (/model not found/i.test(msg))
-    return 'The selected model is unavailable — please choose a different model.'
-  if (/rate limit/i.test(msg))
-    return 'AI provider rate limit reached — please try again in a moment.'
 
   // ffmpeg
   if (/ffmpeg/i.test(msg))

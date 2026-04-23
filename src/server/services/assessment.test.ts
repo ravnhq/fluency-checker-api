@@ -1,0 +1,240 @@
+import { describe, it, expect } from 'vitest'
+import { computeOverallLevel, computeConfidence, toUserError } from './assessment'
+import {
+  singleAssessmentSchema,
+  deliverySchema,
+  contentSchema,
+} from './assessment-schema'
+
+// ── computeOverallLevel ───────────────────────────────────────────────────────
+
+describe('computeOverallLevel', () => {
+  it('returns the median for an odd number of dimensions', () => {
+    // sorted: A2 B1 B1 B2 C1 — median is B1
+    const scores = {
+      a: { level: 'B2' },
+      b: { level: 'B1' },
+      c: { level: 'A2' },
+      d: { level: 'C1' },
+      e: { level: 'B1' },
+    }
+    expect(computeOverallLevel(scores)).toBe('B1')
+  })
+
+  it('takes the lower middle value for an even number of dimensions (conservative)', () => {
+    // sorted: B1 B1 B2 B2 — median is lower of [B1,B2] = B1
+    const scores = {
+      a: { level: 'B2' },
+      b: { level: 'B1' },
+      c: { level: 'B2' },
+      d: { level: 'B1' },
+    }
+    expect(computeOverallLevel(scores)).toBe('B1')
+  })
+
+  it('falls back to B1 when scores is empty', () => {
+    expect(computeOverallLevel({})).toBe('B1')
+  })
+
+  it('skips undefined entries', () => {
+    const scores = {
+      a: { level: 'C1' },
+      b: undefined,
+      c: { level: 'C1' },
+    }
+    expect(computeOverallLevel(scores)).toBe('C1')
+  })
+
+  it('handles all 9 standard dimensions', () => {
+    const allB2 = Object.fromEntries(
+      ['vocabulary', 'grammar', 'fluency', 'coherence', 'pronunciation',
+        'accent', 'interaction', 'pragmatics', 'taskAchievement'].map((k) => [
+        k,
+        { level: 'B2' },
+      ]),
+    )
+    expect(computeOverallLevel(allB2)).toBe('B2')
+  })
+})
+
+// ── computeConfidence ─────────────────────────────────────────────────────────
+
+describe('computeConfidence', () => {
+  it('returns high when all dimensions are within 1 level', () => {
+    const scores = {
+      a: { level: 'B1' },
+      b: { level: 'B2' },
+      c: { level: 'B1' },
+    }
+    expect(computeConfidence(scores, 'C1')).toBe('high')
+  })
+
+  it('returns medium when spread is exactly 2 levels', () => {
+    const scores = {
+      a: { level: 'A2' },
+      b: { level: 'B1' },
+      c: { level: 'B2' },
+    }
+    expect(computeConfidence(scores, 'C1')).toBe('medium')
+  })
+
+  it('returns low when spread is 3+ levels', () => {
+    const scores = {
+      a: { level: 'A1' },
+      b: { level: 'B2' },
+      c: { level: 'C1' },
+    }
+    expect(computeConfidence(scores, 'C1')).toBe('low')
+  })
+
+  it('always returns low for B1 overall level regardless of spread', () => {
+    const tightScores = { a: { level: 'B1' }, b: { level: 'B1' } }
+    expect(computeConfidence(tightScores, 'B1')).toBe('low')
+  })
+
+  it('always returns low for B2 overall level regardless of spread', () => {
+    const tightScores = { a: { level: 'B2' }, b: { level: 'B2' } }
+    expect(computeConfidence(tightScores, 'B2')).toBe('low')
+  })
+
+  it('returns low for empty scores', () => {
+    expect(computeConfidence({}, 'C1')).toBe('low')
+  })
+})
+
+// ── toUserError ───────────────────────────────────────────────────────────────
+
+describe('toUserError', () => {
+  it('maps AWS signature errors to a storage credentials message', () => {
+    const err = new Error('The request signature we calculated does not match the signature you provided. Check your secret access key and signing method.')
+    expect(toUserError(err)).toMatch(/storage credentials/i)
+  })
+
+  it('maps Access Denied to a storage access message', () => {
+    expect(toUserError(new Error('Access Denied'))).toMatch(/storage access denied/i)
+  })
+
+  it('maps NoSuchKey to a file-not-found message', () => {
+    expect(toUserError(new Error('NoSuchKey'))).toMatch(/not found in storage/i)
+  })
+
+  it('maps OpenRouter user-not-found to a credentials message', () => {
+    expect(toUserError(new Error('User not found.'))).toMatch(/AI provider credentials/i)
+  })
+
+  it('maps rate limit errors', () => {
+    expect(toUserError(new Error('Rate limit exceeded'))).toMatch(/rate limit/i)
+  })
+
+  it('maps Grain download failures', () => {
+    expect(toUserError(new Error('Failed to download Grain recording: 403'))).toMatch(/grain/i)
+  })
+
+  it('maps ffmpeg errors', () => {
+    expect(toUserError(new Error('ffmpeg exited with code 1'))).toMatch(/audio extraction/i)
+  })
+
+  it('returns a generic safe fallback for unknown errors', () => {
+    const result = toUserError(new Error('some completely internal thing'))
+    expect(result).toMatch(/please try again/i)
+    expect(result).not.toMatch(/internal/i)
+  })
+
+  it('handles non-Error values', () => {
+    expect(() => toUserError('raw string error')).not.toThrow()
+  })
+})
+
+// ── Zod schemas ───────────────────────────────────────────────────────────────
+
+describe('singleAssessmentSchema', () => {
+  const validDim = { level: 'B1', score: 50, summary: 'Adequate performance on this dimension.' }
+
+  it('accepts a valid 9-dimension result', () => {
+    const result = singleAssessmentSchema.safeParse({
+      overallLevel: 'B1',
+      scores: {
+        vocabulary: validDim,
+        grammar: validDim,
+        fluency: validDim,
+        coherence: validDim,
+        pronunciation: validDim,
+        accent: validDim,
+        interaction: validDim,
+        pragmatics: validDim,
+        taskAchievement: validDim,
+      },
+      summary: 'Overall the candidate demonstrated B1 proficiency.',
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it('rejects an invalid CEFR level', () => {
+    const result = singleAssessmentSchema.safeParse({
+      overallLevel: 'X9',
+      scores: {},
+      summary: 'test',
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('rejects a score outside 0-100', () => {
+    const result = singleAssessmentSchema.safeParse({
+      overallLevel: 'B1',
+      scores: { vocabulary: { level: 'B1', score: 150, summary: 'x'.repeat(10) } },
+      summary: 'x'.repeat(10),
+    })
+    expect(result.success).toBe(false)
+  })
+})
+
+describe('deliverySchema', () => {
+  const validDim = { level: 'B2', score: 65, summary: 'Good delivery on this dimension.' }
+
+  it('accepts valid delivery dimensions', () => {
+    const result = deliverySchema.safeParse({
+      scores: {
+        pronunciation: validDim,
+        fluency: validDim,
+        accent: validDim,
+        interaction: validDim,
+      },
+      deliverySummary: 'Clear pronunciation with minimal accent interference.',
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it('rejects if a delivery dimension is missing', () => {
+    const result = deliverySchema.safeParse({
+      scores: { pronunciation: validDim, fluency: validDim },
+      deliverySummary: 'x'.repeat(10),
+    })
+    expect(result.success).toBe(false)
+  })
+})
+
+describe('contentSchema', () => {
+  const validDim = { level: 'B2', score: 65, summary: 'Good content on this dimension.' }
+
+  it('accepts valid content dimensions', () => {
+    const result = contentSchema.safeParse({
+      scores: {
+        vocabulary: validDim,
+        grammar: validDim,
+        coherence: validDim,
+        pragmatics: validDim,
+        taskAchievement: validDim,
+      },
+      contentSummary: 'Good range of vocabulary with occasional grammar errors.',
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it('rejects if a content dimension is missing', () => {
+    const result = contentSchema.safeParse({
+      scores: { vocabulary: validDim },
+      contentSummary: 'x'.repeat(10),
+    })
+    expect(result.success).toBe(false)
+  })
+})
