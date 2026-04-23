@@ -6,12 +6,13 @@ FluentCheck is an automated English fluency assessment platform built for hiring
 
 | Doc | What it covers |
 |-----|---------------|
+| [Engineering Decisions](./engineering.md) | **Start here.** Why the pipeline is built the way it is — ffmpeg 16kHz, dual-call, SSE, generateObject, confidence flagging — grounded in the research |
 | [Architecture](./architecture.md) | System design, tech choices, data flow diagrams |
 | [Assessment Pipeline](./assessment-pipeline.md) | End-to-end assessment flow, LLM pipeline, dual-call design |
 | [Database](./database.md) | Schema, ERD, migration history |
 | [API Reference](./api.md) | All endpoints, request/response shapes |
 | [Development Guide](./development.md) | Local setup, scripts, testing, deployment |
-| [LLM Configuration](./llm-configuration.md) | Research-backed accuracy recommendations |
+| [LLM Configuration](./llm-configuration.md) | Research-backed accuracy recommendations and improvement roadmap |
 
 ## Quick orientation
 
