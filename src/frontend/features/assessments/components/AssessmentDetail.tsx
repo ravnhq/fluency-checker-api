@@ -1,4 +1,4 @@
-import { X, Trash2, FileAudio, Clock, Cpu } from 'lucide-react'
+import { X, Trash2, FileAudio, Clock, Cpu, AlertTriangle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import type { Assessment } from '../types'
@@ -87,6 +87,76 @@ export function AssessmentDetail({
                 </p>
               </div>
             </div>
+
+            {/* Confidence / review banner */}
+            {(result.confidence === 'low' ||
+              result.confidence === 'medium') && (
+              <div
+                className={cn(
+                  'rounded-xl border px-4 py-3 flex gap-3',
+                  result.confidence === 'low'
+                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800'
+                    : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800',
+                )}
+              >
+                <AlertTriangle
+                  className={cn(
+                    'w-4 h-4 shrink-0 mt-0.5',
+                    result.confidence === 'low'
+                      ? 'text-amber-500 dark:text-amber-400'
+                      : 'text-zinc-400',
+                  )}
+                  strokeWidth={1.5}
+                />
+                <div className="space-y-1 min-w-0">
+                  <p
+                    className={cn(
+                      'text-xs font-semibold',
+                      result.confidence === 'low'
+                        ? 'text-amber-800 dark:text-amber-300'
+                        : 'text-zinc-600 dark:text-zinc-400',
+                    )}
+                  >
+                    {result.confidence === 'low'
+                      ? 'Human review recommended'
+                      : 'Mixed signals across dimensions'}
+                  </p>
+                  <p
+                    className={cn(
+                      'text-xs leading-relaxed',
+                      result.confidence === 'low'
+                        ? 'text-amber-700 dark:text-amber-400'
+                        : 'text-zinc-500 dark:text-zinc-500',
+                    )}
+                  >
+                    {result.confidence === 'low' ? (
+                      result.overallLevel === 'B1' ||
+                      result.overallLevel === 'B2' ? (
+                        <>
+                          The B1/B2 boundary is the hardest for automated
+                          scoring — published accuracy at this level is ~68%. A
+                          certified assessor should confirm before using this
+                          result in a hiring decision.
+                        </>
+                      ) : (
+                        <>
+                          Dimension scores span 3+ CEFR levels, indicating the
+                          model found inconsistent evidence. The overall level
+                          may not reliably represent the candidate. A human
+                          review is advised.
+                        </>
+                      )
+                    ) : (
+                      <>
+                        Dimension scores span 2 CEFR levels. The overall level
+                        is a reasonable estimate but individual dimensions vary
+                        — read the detailed notes before drawing conclusions.
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
+            )}
 
             <div>
               <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-3">

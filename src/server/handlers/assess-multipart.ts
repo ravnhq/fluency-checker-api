@@ -31,7 +31,10 @@ export async function handleAssessMultipart(
   })
 
   return streamSSE(c, async (stream) => {
-    const log = (msg: string) => (debug ? dbg(stream, msg) : Promise.resolve())
+    const log = async (msg: string) => {
+      console.log(`[assess/multipart:${assessmentId}] ${msg}`)
+      if (debug) await dbg(stream, msg)
+    }
     await runMultipartAssessment({
       assessmentId,
       userId: user.id,

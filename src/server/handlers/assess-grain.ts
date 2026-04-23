@@ -17,7 +17,7 @@ export async function handleAssessGrain(
   const user = c.get('user')
   const body = await c.req.json()
 
-  const { grainRecordingId, model, candidateName, debug } =
+  const { grainRecordingId, model, candidateName, debug, pipeline } =
     validateGrainAssess(body)
 
   const grainToken = await getGrainToken(user.id)
@@ -67,7 +67,10 @@ export async function handleAssessGrain(
   })
 
   return streamSSE(c, async (stream) => {
-    const log = (msg: string) => (debug ? dbg(stream, msg) : Promise.resolve())
+    const log = async (msg: string) => {
+      console.log(`[assess/grain:${assessmentId}] ${msg}`)
+      if (debug) await dbg(stream, msg)
+    }
     await runGrainAssessment({
       assessmentId,
       userId: user.id,
@@ -78,6 +81,7 @@ export async function handleAssessGrain(
       grainToken,
       sourceType: 'grain',
       debug,
+      pipeline,
       stream,
       log,
     })

@@ -38,10 +38,13 @@ const MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024
 
 type SourceType = 'upload' | 'grain'
 
+type PipelineMode = 'dual' | 'single'
+
 interface AssessmentFormValues {
   source: SourceType
   candidateName: string
   model: string
+  pipeline: PipelineMode
   recordingFile: File | null
   transcriptMode: 'file' | 'paste'
   transcriptFile: File | null
@@ -53,6 +56,7 @@ const defaultValues: AssessmentFormValues = {
   source: 'upload',
   candidateName: '',
   model: DEFAULT_MODEL,
+  pipeline: 'dual',
   recordingFile: null,
   transcriptMode: 'file',
   transcriptFile: null,
@@ -64,6 +68,7 @@ interface UploadSubmitData {
   sourceType: 'upload'
   candidateName: string
   model: string
+  pipeline: PipelineMode
   recording: File
   transcript: string
 }
@@ -72,6 +77,7 @@ interface GrainSubmitData {
   sourceType: 'grain'
   candidateName: string
   model: string
+  pipeline: PipelineMode
   grainRecordingId: string
 }
 
@@ -409,6 +415,7 @@ export function NewAssessmentDialog({
         sourceType: 'grain',
         candidateName: values.candidateName.trim(),
         model: values.model,
+        pipeline: values.pipeline,
         grainRecordingId: values.selectedGrainRecording.id,
       }
     } else if (values.source === 'upload' && values.recordingFile) {
@@ -420,6 +427,7 @@ export function NewAssessmentDialog({
         sourceType: 'upload',
         candidateName: values.candidateName.trim(),
         model: values.model,
+        pipeline: values.pipeline,
         recording: values.recordingFile,
         transcript,
       }
@@ -701,6 +709,90 @@ export function NewAssessmentDialog({
                 />
               )}
             </div>
+
+            {/* Pipeline selector */}
+            <Controller
+              control={control}
+              name="pipeline"
+              render={({ field }) => (
+                <div className="space-y-2">
+                  <Label>Scoring pipeline</Label>
+                  <div className="flex rounded-md border border-zinc-200 dark:border-zinc-700 overflow-hidden">
+                    {(
+                      [
+                        { value: 'dual', label: 'Dual-call' },
+                        { value: 'single', label: 'Single-call' },
+                      ] as const
+                    ).map(({ value, label }) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => field.onChange(value)}
+                        className={cn(
+                          'flex-1 px-3 py-1.5 text-xs font-medium transition-colors',
+                          value !== 'dual' &&
+                            'border-l border-zinc-200 dark:border-zinc-700',
+                          field.value === value
+                            ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
+                            : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800',
+                        )}
+                      >
+                        {label}
+                        {value === 'dual' && (
+                          <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wide text-teal-600 dark:text-teal-400">
+                            recommended
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+
+                  {field.value === 'dual' ? (
+                    <div className="rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900 px-3 py-2.5 space-y-1.5">
+                      <p className="text-xs font-medium text-indigo-800 dark:text-indigo-300">
+                        Two parallel LLM calls — better audio accuracy
+                      </p>
+                      <ul className="text-xs text-indigo-700 dark:text-indigo-400 space-y-0.5">
+                        <li>
+                          <span className="font-medium">
+                            Call 1 — delivery (audio only):
+                          </span>{' '}
+                          pronunciation, fluency, accent, interaction. No
+                          transcript is sent, so the model must listen to the
+                          recording.
+                        </li>
+                        <li>
+                          <span className="font-medium">
+                            Call 2 — content (transcript only):
+                          </span>{' '}
+                          vocabulary, grammar, coherence, pragmatics, task
+                          achievement.
+                        </li>
+                      </ul>
+                      <p className="text-[11px] text-indigo-500 dark:text-indigo-500">
+                        ~2× API cost · eliminates transcript-anchoring bias on
+                        delivery dimensions
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="rounded-lg bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700 px-3 py-2.5 space-y-1">
+                      <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                        One LLM call — faster and cheaper
+                      </p>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                        Audio and transcript are sent together. The model scores
+                        all 9 dimensions in a single response, but may anchor on
+                        the transcript text when scoring pronunciation and
+                        fluency instead of listening to the audio.
+                      </p>
+                      <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
+                        ~1× API cost · recommended only for quick checks
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            />
           </div>
 
           <DialogFooter>

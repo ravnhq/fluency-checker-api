@@ -1,5 +1,11 @@
 import { cn } from '@/lib/utils'
-import { Clock, AlertCircle, Loader2, FileAudio } from 'lucide-react'
+import {
+  Clock,
+  AlertCircle,
+  Loader2,
+  FileAudio,
+  AlertTriangle,
+} from 'lucide-react'
 import type { Assessment } from '../types'
 import { CefrBadge } from './CefrBadge'
 
@@ -42,7 +48,28 @@ export function AssessmentCard({ assessment, onClick }: AssessmentCardProps) {
           </p>
         </div>
         {assessment.result ? (
-          <CefrBadge level={assessment.result.overallLevel} size="md" />
+          <div className="flex items-center gap-1.5 shrink-0">
+            {(assessment.result.confidence === 'low' ||
+              assessment.result.confidence === 'medium') && (
+              <span
+                title={
+                  assessment.result.confidence === 'low'
+                    ? 'Low confidence — human review recommended'
+                    : 'Mixed signals across dimensions'
+                }
+                className={cn(
+                  'inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded border',
+                  assessment.result.confidence === 'low'
+                    ? 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950 border-amber-200 dark:border-amber-800'
+                    : 'text-zinc-500 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700',
+                )}
+              >
+                <AlertTriangle className="w-2.5 h-2.5" strokeWidth={2} />
+                {assessment.result.confidence === 'low' ? 'Review' : 'Mixed'}
+              </span>
+            )}
+            <CefrBadge level={assessment.result.overallLevel} size="md" />
+          </div>
         ) : isProcessing ? (
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950 px-2 py-1 rounded-md border border-indigo-100 dark:border-indigo-900">
             <Loader2 className="w-3 h-3 animate-spin" />

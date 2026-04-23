@@ -20,6 +20,7 @@ interface AssessmentsDashboardProps {
           sourceType: 'upload'
           candidateName: string
           model: string
+          pipeline: 'dual' | 'single'
           recording: File
           transcript: string
         }
@@ -27,6 +28,7 @@ interface AssessmentsDashboardProps {
           sourceType: 'grain'
           candidateName: string
           model: string
+          pipeline: 'dual' | 'single'
           grainRecordingId: string
         },
   ) => Promise<void>

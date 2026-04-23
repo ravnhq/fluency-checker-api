@@ -13,6 +13,7 @@ interface UploadAssessmentData {
   sourceType: 'upload'
   candidateName: string
   model: string
+  pipeline: 'dual' | 'single'
   recording: File
   transcript: string
 }
@@ -21,6 +22,7 @@ interface GrainAssessmentData {
   sourceType: 'grain'
   candidateName: string
   model: string
+  pipeline: 'dual' | 'single'
   grainRecordingId: string
 }
 
@@ -68,6 +70,7 @@ export function useAssessments() {
             grainRecordingId: data.grainRecordingId,
             model: data.model,
             candidateName: data.candidateName,
+            pipeline: data.pipeline,
           }),
         })
 
@@ -188,6 +191,7 @@ export function useAssessments() {
             transcript: data.transcript,
             model: data.model,
             candidateName: data.candidateName,
+            pipeline: data.pipeline,
           }),
         })
 
