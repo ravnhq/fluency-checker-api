@@ -67,6 +67,7 @@ export interface DimensionScore {
 
 export interface AssessmentResult {
   overallLevel: CefrLevel
+  confidence?: 'high' | 'medium' | 'low'
   scores: {
     vocabulary: DimensionScore
     grammar: DimensionScore

@@ -1,8 +1,18 @@
-import { generateText } from 'ai'
+import { generateObject } from 'ai'
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
-import { jsonrepair } from 'jsonrepair'
 import { formatBytes } from '../../frontend/lib/format'
-import { buildSystemPrompt } from './prompt'
+import {
+  buildSystemPrompt,
+  buildDeliveryPrompt,
+  buildContentPrompt,
+} from './prompt'
+import {
+  singleAssessmentSchema,
+  deliverySchema,
+  contentSchema
+  
+} from './assessment-schema'
+import type {SingleAssessment} from './assessment-schema';
 import { extractAudioFromVideo, extractAudioFromR2 } from './audio'
 import { putObjectStream, deleteObject } from './r2'
 import { dbg } from '../lib/sse'
@@ -18,6 +28,45 @@ import type { SSEStream } from '../lib/sse'
 const openrouter = createOpenRouter({
   apiKey: env.OPENROUTER_API_KEY,
 })
+
+/**
+ * Map raw infrastructure errors to short, user-safe messages.
+ * The real error is always logged to the server console before this is called.
+ */
+export function toUserError(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err)
+
+  // LLM / OpenRouter errors — checked before generic "not found" patterns
+  if (/user not found/i.test(msg))
+    return 'AI provider credentials are invalid — please contact support.'
+  if (/model not found/i.test(msg))
+    return 'The selected model is unavailable — please choose a different model.'
+  if (/rate limit/i.test(msg))
+    return 'AI provider rate limit reached — please try again in a moment.'
+
+  // R2 / S3 credential or permission errors
+  if (/signature|signing method|secret access key/i.test(msg))
+    return 'Storage credentials are invalid — please contact support.'
+  if (/access denied/i.test(msg))
+    return 'Storage access denied — please contact support.'
+  if (/NoSuchKey|key does not exist|not found/i.test(msg))
+    return 'Recording file not found in storage.'
+  if (/ECONNREFUSED|ENOTFOUND|socket hang up/i.test(msg))
+    return 'Could not connect to storage — please try again.'
+
+  // Grain API errors
+  if (/failed to download grain/i.test(msg))
+    return 'Failed to retrieve the Grain recording — check that it is still accessible.'
+  if (/grain recording has no transcript/i.test(msg))
+    return 'No transcript found for this Grain recording.'
+
+  // ffmpeg
+  if (/ffmpeg/i.test(msg))
+    return 'Audio extraction failed — the recording format may not be supported.'
+
+  // Generic fallback — safe, no internal detail
+  return 'Assessment failed — please try again or contact support.'
+}
 
 const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 
@@ -47,20 +96,40 @@ export function computeOverallLevel(
   return CEFR_ORDER[medianIdx]
 }
 
-/** Strip markdown code fences and extract JSON from LLM response text */
-export function extractJSON(text: string): unknown {
-  const tagMatch = text.match(/<assessment>([\s\S]*?)<\/assessment>/)
-  const raw = tagMatch ? tagMatch[1].trim() : text.trim()
+/**
+ * Compute assessment confidence from dimension score spread.
+ *
+ * Wide spread = model is inconsistent across dimensions = less trustworthy overall level.
+ * The B1/B2 boundary is additionally flagged regardless of spread — published research
+ * shows B2 F1 = 0.68, meaning the model is wrong ~32% of the time at that boundary.
+ *
+ * Returns:
+ *   'high'   — all dimensions within 1 CEFR level of each other
+ *   'medium' — spread of 2 levels
+ *   'low'    — spread ≥ 3 levels, or overall level is B1/B2 (hard boundary)
+ */
+export function computeConfidence(
+  scores: Record<string, { level: string } | undefined>,
+  overallLevel: string,
+): 'high' | 'medium' | 'low' {
+  const indices = Object.values(scores)
+    .filter((s): s is { level: string } => s != null)
+    .map((s) => CEFR_ORDER.indexOf(s.level as (typeof CEFR_ORDER)[number]))
+    .filter((i) => i !== -1)
 
-  const fenceMatch = raw.match(/^```(?:json)?\s*\n?([\s\S]*?)\n?```$/m)
-  const jsonStr = fenceMatch ? fenceMatch[1].trim() : raw
+  if (indices.length === 0) return 'low'
 
-  try {
-    return JSON.parse(jsonStr)
-  } catch {
-    return JSON.parse(jsonrepair(jsonStr))
-  }
+  const spread = Math.max(...indices) - Math.min(...indices)
+
+  // B1/B2 is the hardest boundary (F1=0.68) — always flag for human review
+  if (overallLevel === 'B1' || overallLevel === 'B2') return 'low'
+
+  if (spread <= 1) return 'high'
+  if (spread <= 2) return 'medium'
+  return 'low'
 }
+
+export type AssessmentPipeline = 'single' | 'dual'
 
 interface BaseAssessOpts {
   assessmentId: string
@@ -71,6 +140,7 @@ interface BaseAssessOpts {
   debug: boolean
   stream: SSEStream
   log: (msg: string) => Promise<void>
+  pipeline?: AssessmentPipeline
 }
 
 export interface RunR2AssessmentOpts extends BaseAssessOpts {
@@ -95,33 +165,126 @@ async function callLLM(
   transcript: string,
   candidateName: string,
   log: (msg: string) => Promise<void>,
-): Promise<string> {
-  const systemPrompt = buildSystemPrompt(candidateName)
+): Promise<SingleAssessment> {
   await log(
-    `sending ${formatBytes(audioBytes.byteLength)} audio + transcript (${transcript.length} chars) to ${model}…`,
+    `[single] sending ${formatBytes(audioBytes.byteLength)} audio + transcript (${transcript.length} chars) to ${model}…`,
   )
   const t0 = Date.now()
-  const llmModel = openrouter(model)
-  const { text, usage } = await generateText({
-    model: llmModel,
+  const { object, usage } = await generateObject({
+    model: openrouter(model),
+    schema: singleAssessmentSchema,
     messages: [
-      { role: 'system', content: systemPrompt },
+      { role: 'system', content: buildSystemPrompt(candidateName) },
       {
         role: 'user',
         content: [
           { type: 'file', data: audioBytes, mediaType: 'audio/mpeg' },
           {
             type: 'text',
-            text: `Transcript:\n${transcript}`,
+            text: `Auto-generated transcript (ASR output — may contain errors. For pronunciation, fluency, and accent dimensions: trust the audio recording, not this text):\n${transcript}`,
           },
         ],
       },
     ],
   })
   await log(
-    `${model} responded in ${Date.now() - t0}ms — tokens: ${usage.inputTokens ?? '?'} in / ${usage.outputTokens ?? '?'} out`,
+    `[single] done in ${Date.now() - t0}ms — tokens: ${usage.inputTokens ?? '?'} in / ${usage.outputTokens ?? '?'} out`,
   )
-  return text
+  return object
+}
+
+/**
+ * Dual-call pipeline (recommendation #3 from docs/llm-configuration.md).
+ *
+ * Call 1 — delivery (audio only, no transcript):
+ *   Scores: pronunciation, fluency, accent, interaction
+ *   Eliminates transcript dominance entirely for the dimensions that live in the audio.
+ *
+ * Call 2 — content (transcript-primary):
+ *   Scores: vocabulary, grammar, coherence, pragmatics, taskAchievement
+ *
+ * Both calls run in parallel. Results are merged and overallLevel is
+ * recomputed from all 9 dimension scores.
+ */
+async function callLLMDual(
+  model: string,
+  audioBytes: Uint8Array,
+  transcript: string,
+  candidateName: string,
+  log: (msg: string) => Promise<void>,
+): Promise<SingleAssessment> {
+  await log(
+    `[dual] starting delivery + content calls in parallel (${formatBytes(audioBytes.byteLength)} audio, ${transcript.length} chars transcript)`,
+  )
+  const t0 = Date.now()
+  const llmModel = openrouter(model)
+
+  const wrap = <T>(label: string, p: Promise<T>): Promise<T> =>
+    p.catch((err: unknown) => {
+      const body = (err as Record<string, unknown>).responseBody
+      console.error(
+        `[dual/${label}] call failed — ${err instanceof Error ? err.message : String(err)}`,
+        body ? `\n  body: ${String(body)}` : '',
+      )
+      throw err
+    })
+
+  const [deliveryRes, contentRes] = await Promise.all([
+    // Call 1 — audio only, delivery dimensions
+    wrap(
+      'delivery',
+      generateObject({
+        model: llmModel,
+        schema: deliverySchema,
+        messages: [
+          { role: 'system', content: buildDeliveryPrompt(candidateName) },
+          {
+            role: 'user',
+            content: [
+              { type: 'file', data: audioBytes, mediaType: 'audio/mpeg' },
+            ],
+          },
+        ],
+      }),
+    ),
+    // Call 2 — transcript only, content dimensions
+    wrap(
+      'content',
+      generateObject({
+        model: llmModel,
+        schema: contentSchema,
+        messages: [
+          { role: 'system', content: buildContentPrompt(candidateName) },
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text: `Auto-generated transcript (ASR output — may contain errors):\n${transcript}`,
+              },
+            ],
+          },
+        ],
+      }),
+    ),
+  ])
+
+  await log(
+    `[dual] done in ${Date.now() - t0}ms — delivery: ${deliveryRes.usage.outputTokens ?? '?'} out, content: ${contentRes.usage.outputTokens ?? '?'} out`,
+  )
+
+  const scores = { ...deliveryRes.object.scores, ...contentRes.object.scores }
+  const summary = [
+    deliveryRes.object.deliverySummary,
+    contentRes.object.contentSummary,
+  ]
+    .filter(Boolean)
+    .join(' ')
+  const overallLevel = computeOverallLevel(
+    scores,
+  ) as SingleAssessment['overallLevel']
+
+  return { overallLevel, scores, summary }
 }
 
 export async function runR2Assessment(
@@ -138,6 +301,7 @@ export async function runR2Assessment(
     debug,
     stream,
     log,
+    pipeline = 'single',
   } = opts
 
   try {
@@ -145,7 +309,7 @@ export async function runR2Assessment(
       data: JSON.stringify({ stage: 'created', assessmentId }),
     })
     await log(
-      `START model=${model} file="${originalFileName}" source=r2 key=${objectKey} type=${contentType}`,
+      `START model=${model} pipeline=${pipeline} file="${originalFileName}" source=r2 key=${objectKey} type=${contentType}`,
     )
 
     const audioBytes = await extractAudioFromR2(
@@ -156,28 +320,15 @@ export async function runR2Assessment(
     )
 
     await stream.writeSSE({ data: JSON.stringify({ stage: 'assessing' }) })
-    const text = await callLLM(
-      model,
-      audioBytes,
-      transcript,
-      candidateName,
-      log,
-    )
+    const assessment =
+      pipeline === 'dual'
+        ? await callLLMDual(model, audioBytes, transcript, candidateName, log)
+        : await callLLM(model, audioBytes, transcript, candidateName, log)
 
-    await deleteObject(objectKey).catch((e: Error) =>
-      console.warn(
-        `[cleanup] failed to delete R2 object ${objectKey}:`,
-        e.message,
-      ),
-    )
-
-    const assessment = extractJSON(text) as Record<string, unknown>
-    const scores = assessment.scores as Record<
-      string,
-      { level: string } | undefined
-    >
-    assessment.overallLevel = computeOverallLevel(scores)
-    await completeAssessment(assessmentId, JSON.stringify(assessment))
+    const overallLevel = computeOverallLevel(assessment.scores)
+    const confidence = computeConfidence(assessment.scores, overallLevel)
+    const result = { ...assessment, overallLevel, confidence }
+    await completeAssessment(assessmentId, JSON.stringify(result))
 
     await stream.writeSSE({
       data: JSON.stringify({
@@ -185,7 +336,7 @@ export async function runR2Assessment(
         assessmentId,
         result: {
           transcript,
-          assessment,
+          assessment: result,
           provider: 'openrouter',
           model,
           candidateName,
@@ -193,15 +344,26 @@ export async function runR2Assessment(
       }),
     })
   } catch (err) {
-    const errorMessage =
-      err instanceof Error ? err.message : 'Assessment failed'
-    await failAssessment(assessmentId, errorMessage)
-    if (debug)
-      await dbg(
-        stream,
-        `ERROR: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`,
-      )
-    await stream.writeSSE({ data: JSON.stringify({ error: errorMessage }) })
+    const rawMessage = err instanceof Error ? err.message : String(err)
+    const stack = err instanceof Error ? (err.stack ?? rawMessage) : rawMessage
+    const body = (err as Record<string, unknown>).responseBody
+    // Log full detail server-side
+    console.error(
+      `[assess:${assessmentId}] FAILED — ${rawMessage}`,
+      body ? `\n  responseBody: ${String(body)}` : '',
+      `\n${stack}`,
+    )
+    // Store and surface a sanitised message to the UI
+    const userMessage = toUserError(err)
+    await failAssessment(assessmentId, userMessage)
+    if (debug) await dbg(stream, `ERROR: ${stack}`)
+    await stream.writeSSE({ data: JSON.stringify({ error: userMessage }) })
+  } finally {
+    // Always delete the R2 object — success or failure
+    await deleteObject(objectKey).catch((e: Error) =>
+      console.warn(`[assess:${assessmentId}] cleanup failed for ${objectKey}: ${e.message}`),
+    )
+    console.log(`[assess:${assessmentId}] cleanup done — deleted ${objectKey}`)
   }
 }
 
@@ -217,6 +379,7 @@ export async function runMultipartAssessment(
     debug,
     stream,
     log,
+    pipeline = 'single',
   } = opts
 
   try {
@@ -224,27 +387,21 @@ export async function runMultipartAssessment(
       data: JSON.stringify({ stage: 'created', assessmentId }),
     })
     await log(
-      `START model=${model} file="${file.name}" ${formatBytes(file.size)} type=${file.type}`,
+      `START model=${model} pipeline=${pipeline} file="${file.name}" ${formatBytes(file.size)} type=${file.type}`,
     )
 
     const audioBytes = await extractAudioFromVideo(file, stream, log)
 
     await stream.writeSSE({ data: JSON.stringify({ stage: 'assessing' }) })
-    const text = await callLLM(
-      model,
-      audioBytes,
-      transcript,
-      candidateName,
-      log,
-    )
+    const assessment =
+      pipeline === 'dual'
+        ? await callLLMDual(model, audioBytes, transcript, candidateName, log)
+        : await callLLM(model, audioBytes, transcript, candidateName, log)
 
-    const assessment = extractJSON(text) as Record<string, unknown>
-    const scores = assessment.scores as Record<
-      string,
-      { level: string } | undefined
-    >
-    assessment.overallLevel = computeOverallLevel(scores)
-    await completeAssessment(assessmentId, JSON.stringify(assessment))
+    const overallLevel = computeOverallLevel(assessment.scores)
+    const confidence = computeConfidence(assessment.scores, overallLevel)
+    const result = { ...assessment, overallLevel, confidence }
+    await completeAssessment(assessmentId, JSON.stringify(result))
 
     await stream.writeSSE({
       data: JSON.stringify({
@@ -252,7 +409,7 @@ export async function runMultipartAssessment(
         assessmentId,
         result: {
           transcript,
-          assessment,
+          assessment: result,
           provider: 'openrouter',
           model,
           candidateName,
@@ -260,15 +417,20 @@ export async function runMultipartAssessment(
       }),
     })
   } catch (err) {
-    const errorMessage =
-      err instanceof Error ? err.message : 'Assessment failed'
-    await failAssessment(assessmentId, errorMessage)
-    if (debug)
-      await dbg(
-        stream,
-        `ERROR: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`,
-      )
-    await stream.writeSSE({ data: JSON.stringify({ error: errorMessage }) })
+    const rawMessage = err instanceof Error ? err.message : String(err)
+    const stack = err instanceof Error ? (err.stack ?? rawMessage) : rawMessage
+    const body = (err as Record<string, unknown>).responseBody
+    // Log full detail server-side
+    console.error(
+      `[assess:${assessmentId}] FAILED — ${rawMessage}`,
+      body ? `\n  responseBody: ${String(body)}` : '',
+      `\n${stack}`,
+    )
+    // Store and surface a sanitised message to the UI
+    const userMessage = toUserError(err)
+    await failAssessment(assessmentId, userMessage)
+    if (debug) await dbg(stream, `ERROR: ${stack}`)
+    await stream.writeSSE({ data: JSON.stringify({ error: userMessage }) })
   }
 }
 
@@ -287,7 +449,11 @@ export async function runGrainAssessment(
     debug,
     stream,
     log,
+    pipeline = 'single',
   } = opts
+
+  // Track the R2 key so the finally block can delete it even if we fail mid-flight
+  let r2Key: string | null = null
 
   try {
     await stream.writeSSE({
@@ -316,7 +482,7 @@ export async function runGrainAssessment(
     if (!downloadRes.body)
       throw new Error('Grain download response has no body')
 
-    const r2Key = `recordings/${assessmentId}/grain-${grainRecordingId}.mp4`
+    r2Key = `recordings/${assessmentId}/grain-${grainRecordingId}.mp4`
     await log(`streaming Grain recording to R2: ${r2Key}`)
     await putObjectStream(r2Key, downloadRes.body, downloadType)
     await setAssessmentR2Key(assessmentId, r2Key)
@@ -330,25 +496,15 @@ export async function runGrainAssessment(
     )
 
     await stream.writeSSE({ data: JSON.stringify({ stage: 'assessing' }) })
-    const text = await callLLM(
-      model,
-      audioBytes,
-      transcript,
-      candidateName,
-      log,
-    )
+    const assessment =
+      pipeline === 'dual'
+        ? await callLLMDual(model, audioBytes, transcript, candidateName, log)
+        : await callLLM(model, audioBytes, transcript, candidateName, log)
 
-    await deleteObject(r2Key).catch((e: Error) =>
-      console.warn(`[cleanup] failed to delete R2 object ${r2Key}:`, e.message),
-    )
-
-    const assessment = extractJSON(text) as Record<string, unknown>
-    const scores = assessment.scores as Record<
-      string,
-      { level: string } | undefined
-    >
-    assessment.overallLevel = computeOverallLevel(scores)
-    await completeAssessment(assessmentId, JSON.stringify(assessment))
+    const overallLevel = computeOverallLevel(assessment.scores)
+    const confidence = computeConfidence(assessment.scores, overallLevel)
+    const result = { ...assessment, overallLevel, confidence }
+    await completeAssessment(assessmentId, JSON.stringify(result))
 
     await stream.writeSSE({
       data: JSON.stringify({
@@ -356,7 +512,7 @@ export async function runGrainAssessment(
         assessmentId,
         result: {
           transcript,
-          assessment,
+          assessment: result,
           provider: 'openrouter',
           model,
           candidateName,
@@ -364,14 +520,27 @@ export async function runGrainAssessment(
       }),
     })
   } catch (err) {
-    const errorMessage =
-      err instanceof Error ? err.message : 'Assessment failed'
-    await failAssessment(assessmentId, errorMessage)
-    if (debug)
-      await dbg(
-        stream,
-        `ERROR: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`,
+    const rawMessage = err instanceof Error ? err.message : String(err)
+    const stack = err instanceof Error ? (err.stack ?? rawMessage) : rawMessage
+    const body = (err as Record<string, unknown>).responseBody
+    // Log full detail server-side
+    console.error(
+      `[assess:${assessmentId}] FAILED — ${rawMessage}`,
+      body ? `\n  responseBody: ${String(body)}` : '',
+      `\n${stack}`,
+    )
+    // Store and surface a sanitised message to the UI
+    const userMessage = toUserError(err)
+    await failAssessment(assessmentId, userMessage)
+    if (debug) await dbg(stream, `ERROR: ${stack}`)
+    await stream.writeSSE({ data: JSON.stringify({ error: userMessage }) })
+  } finally {
+    // Always delete the R2 object — success or failure — if one was created
+    if (r2Key) {
+      await deleteObject(r2Key).catch((e: Error) =>
+        console.warn(`[assess:${assessmentId}] cleanup failed for ${r2Key}: ${e.message}`),
       )
-    await stream.writeSSE({ data: JSON.stringify({ error: errorMessage }) })
+      console.log(`[assess:${assessmentId}] cleanup done — deleted ${r2Key}`)
+    }
   }
 }

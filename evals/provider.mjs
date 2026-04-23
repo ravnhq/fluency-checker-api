@@ -1,9 +1,18 @@
 /**
- * Custom promptfoo provider — mirrors the production callLLM() flow:
- * reads a local audio/video fixture, extracts MP3 via ffmpeg if needed,
- * and sends audio bytes + transcript to the model via OpenRouter.
+ * Custom promptfoo provider — mirrors the production pipeline.
  *
- * Used by promptfooconfig.yaml for multi-model comparison.
+ * Supports two orthogonal vars:
+ *
+ *   transcriptMode: 'raw' | 'framed'
+ *     Controls how the transcript is framed in the single-call pipeline.
+ *     Defaults to 'framed'.
+ *
+ *   pipeline: 'single' | 'dual'
+ *     'single' — one LLM call: audio + transcript → all 9 dimensions
+ *     'dual'   — two parallel calls:
+ *                  delivery: audio only  → pronunciation, fluency, accent, interaction
+ *                  content:  transcript  → vocabulary, grammar, coherence, pragmatics, taskAchievement
+ *     Defaults to 'single'.
  */
 import { generateText } from 'ai'
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
@@ -20,15 +29,16 @@ import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const FIXTURES_DIR = resolve(__dirname, 'fixtures')
-const PROMPT_FILE = resolve(__dirname, '../src/server/services/system-prompt.txt')
+const PROMPT_DIR = resolve(__dirname, '../src/server/services')
 
 const VIDEO_EXTENSIONS = new Set(['.mp4', '.mov', '.mkv', '.webm', '.avi'])
 
+// ── Audio ─────────────────────────────────────────────────────────────────────
+
 async function extractAudio(filePath) {
   const ext = extname(filePath).toLowerCase()
-  if (!VIDEO_EXTENSIONS.has(ext)) {
+  if (!VIDEO_EXTENSIONS.has(ext))
     return new Uint8Array(await readFile(filePath))
-  }
 
   const outputPath = join(tmpdir(), `eval-${randomUUID()}.mp3`)
   try {
@@ -62,36 +72,66 @@ async function extractAudio(filePath) {
   }
 }
 
-function buildSystemPrompt(candidateName) {
+// ── Prompts ───────────────────────────────────────────────────────────────────
+
+function loadPrompt(filename, candidateName) {
   const nameClause = candidateName
     ? `The candidate's name is "${candidateName}". `
     : ''
-  return readFileSync(
-    PROMPT_FILE,
-    'utf8',
-  ).replace('{{nameClause}}', nameClause)
+  return readFileSync(resolve(PROMPT_DIR, filename), 'utf8').replace(
+    '{{nameClause}}',
+    nameClause,
+  )
 }
+
+function buildSinglePrompt(candidateName) {
+  return loadPrompt('system-prompt.txt', candidateName)
+}
+function buildDeliveryPrompt(candidateName) {
+  return loadPrompt('system-prompt-delivery.txt', candidateName)
+}
+function buildContentPrompt(candidateName) {
+  return loadPrompt('system-prompt-content.txt', candidateName)
+}
+
+// ── Transcript framing ────────────────────────────────────────────────────────
+
+function buildTranscriptText(transcript, mode) {
+  return mode === 'framed'
+    ? `Auto-generated transcript (ASR output — may contain errors. For pronunciation, fluency, and accent dimensions: trust the audio recording, not this text):\n${transcript}`
+    : `Transcript:\n${transcript}`
+}
+
+// ── JSON merge helper ─────────────────────────────────────────────────────────
+
+function extractJSON(text) {
+  const fenceMatch = text.trim().match(/^```(?:json)?\s*\n?([\s\S]*?)\n?```$/m)
+  const raw = fenceMatch ? fenceMatch[1].trim() : text.trim()
+  return JSON.parse(raw)
+}
+
+// ── Provider ──────────────────────────────────────────────────────────────────
 
 export default {
   id: 'openrouter-audio',
 
-  /**
-   * Called by promptfoo for each test case.
-   * context.vars: { audioFile, transcript, candidateName, modelId }
-   * context.options.provider.config.modelId: the OpenRouter model ID
-   */
   async callApi(prompt, context) {
     const apiKey = process.env.OPENROUTER_API_KEY
     if (!apiKey) throw new Error('OPENROUTER_API_KEY is not set')
 
-    const { audioFile, transcript, candidateName } = context.vars
-    const modelId = context.options?.provider?.config?.modelId
+    const {
+      audioFile,
+      transcript,
+      candidateName,
+      transcriptMode = 'framed',
+      pipeline = 'single',
+    } = context.vars
 
+    const modelId = context.options?.provider?.config?.modelId
     if (!modelId) throw new Error('provider config.modelId is required')
     if (!audioFile) throw new Error('vars.audioFile is required')
     if (!transcript) throw new Error('vars.transcript is required')
 
-    const audioFilePath = resolve(FIXTURES_DIR, audioFile)
     const transcriptText =
       typeof transcript === 'string' && transcript.startsWith('file://')
         ? readFileSync(
@@ -100,24 +140,75 @@ export default {
           )
         : transcript
 
-    const audioBytes = await extractAudio(audioFilePath)
+    const audioBytes = await extractAudio(resolve(FIXTURES_DIR, audioFile))
     const openrouter = createOpenRouter({ apiKey })
-    const systemPrompt = buildSystemPrompt(candidateName ?? 'Candidate')
+    const model = openrouter(modelId)
+    const name = candidateName ?? 'Candidate'
 
-    const { text } = await generateText({
-      model: openrouter(modelId),
-      messages: [
-        { role: 'system', content: systemPrompt },
-        {
-          role: 'user',
-          content: [
-            { type: 'file', data: audioBytes, mediaType: 'audio/mpeg' },
-            { type: 'text', text: `Transcript:\n${transcriptText}` },
-          ],
-        },
-      ],
-    })
+    // ── Single-call pipeline ──────────────────────────────────────────────────
+    if (pipeline === 'single') {
+      const { text } = await generateText({
+        model,
+        messages: [
+          { role: 'system', content: buildSinglePrompt(name) },
+          {
+            role: 'user',
+            content: [
+              { type: 'file', data: audioBytes, mediaType: 'audio/mpeg' },
+              {
+                type: 'text',
+                text: buildTranscriptText(transcriptText, transcriptMode),
+              },
+            ],
+          },
+        ],
+      })
+      return { output: text }
+    }
 
-    return { output: text }
+    // ── Dual-call pipeline ────────────────────────────────────────────────────
+    const [deliveryRes, contentRes] = await Promise.all([
+      // Call 1: delivery — audio only, no transcript
+      generateText({
+        model,
+        messages: [
+          { role: 'system', content: buildDeliveryPrompt(name) },
+          {
+            role: 'user',
+            content: [
+              { type: 'file', data: audioBytes, mediaType: 'audio/mpeg' },
+            ],
+          },
+        ],
+      }),
+      // Call 2: content — transcript only
+      generateText({
+        model,
+        messages: [
+          { role: 'system', content: buildContentPrompt(name) },
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text: `Auto-generated transcript (ASR output — may contain errors):\n${transcriptText}`,
+              },
+            ],
+          },
+        ],
+      }),
+    ])
+
+    const delivery = extractJSON(deliveryRes.text)
+    const content = extractJSON(contentRes.text)
+
+    const merged = {
+      scores: { ...delivery.scores, ...content.scores },
+      summary: [delivery.deliverySummary, content.contentSummary]
+        .filter(Boolean)
+        .join(' '),
+    }
+
+    return { output: JSON.stringify(merged) }
   },
 }

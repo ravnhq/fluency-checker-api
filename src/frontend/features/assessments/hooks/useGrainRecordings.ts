@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import type {
   GrainRecording,
-  GrainRecordingFilter,
   GrainRecordingInclude,
   GrainRecordingsResponse,
 } from '../types'
@@ -12,7 +11,7 @@ const DEBOUNCE_MS = 300
 
 interface FetchOptions {
   cursor?: string
-  filter?: GrainRecordingFilter
+  filter?: Record<string, unknown>
   include?: GrainRecordingInclude
 }
 
@@ -78,11 +77,38 @@ export function useGrainRecordings(enabled: boolean) {
     enabled: enabled && !!debouncedSearch,
   })
 
-  const baseRecordings: GrainRecording[] =
-    base.data?.pages.flatMap((page) => page.recordings) ?? []
+  const now = Date.now()
 
-  const searchRecordings: GrainRecording[] =
+  // A recording is "done" when:
+  //   1. start_datetime is in the past
+  //   2. duration_ms > 0 (something was actually recorded)
+  //   3. end_datetime, if present, is also in the past
+  function isRecorded(r: GrainRecording): boolean {
+    if (!r.start_datetime) return false
+    if (new Date(r.start_datetime).getTime() > now) return false
+    if (r.duration_ms <= 0) return false
+    if (r.end_datetime && new Date(r.end_datetime).getTime() > now) return false
+    return true
+  }
+
+  function byDateDesc(a: GrainRecording, b: GrainRecording): number {
+    return (
+      new Date(b.start_datetime).getTime() -
+      new Date(a.start_datetime).getTime()
+    )
+  }
+
+  const baseRecordings: GrainRecording[] = (
+    base.data?.pages.flatMap((page) => page.recordings) ?? []
+  )
+    .filter(isRecorded)
+    .sort(byDateDesc)
+
+  const searchRecordings: GrainRecording[] = (
     titleSearch.data?.pages.flatMap((page) => page.recordings) ?? []
+  )
+    .filter(isRecorded)
+    .sort(byDateDesc)
 
   let recordings: GrainRecording[]
   if (!search) {
@@ -99,7 +125,7 @@ export function useGrainRecordings(enabled: boolean) {
     // Merge with server-side title matches, deduplicate by id
     const seen = new Set(localMatches.map((r) => r.id))
     const serverOnly = searchRecordings.filter((r) => !seen.has(r.id))
-    recordings = [...localMatches, ...serverOnly]
+    recordings = [...localMatches, ...serverOnly].sort(byDateDesc)
   }
 
   return {
@@ -112,6 +138,7 @@ export function useGrainRecordings(enabled: boolean) {
     hasNextPage: search
       ? !!(titleSearch.hasNextPage || base.hasNextPage)
       : !!base.hasNextPage,
-    isFetchingNextPage: base.isFetchingNextPage || titleSearch.isFetchingNextPage,
+    isFetchingNextPage:
+      base.isFetchingNextPage || titleSearch.isFetchingNextPage,
   }
 }

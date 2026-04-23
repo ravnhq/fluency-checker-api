@@ -4,10 +4,22 @@
  *   2. If video: run ffmpeg to extract mono 16 kHz MP3 (same flags as production)
  *   3. Send audio bytes + transcript to the model via the Vercel AI SDK
  *
+ * Supports two orthogonal dimensions for A/B testing:
+ *
+ *   transcriptMode: 'raw' | 'framed'
+ *     'raw'    — old baseline: "Transcript:\n..."
+ *     'framed' — fix #1: ASR disclaimer + audio-trust instruction (Gadhia et al. 2025)
+ *
+ *   pipeline: 'single' | 'dual'
+ *     'single' — one LLM call: audio + transcript → all 9 dimensions
+ *     'dual'   — two parallel calls:
+ *                  call 1 (delivery): audio only  → pronunciation, fluency, accent, interaction
+ *                  call 2 (content):  transcript  → vocabulary, grammar, coherence, pragmatics, taskAchievement
+ *
  * Completely isolated from server infrastructure — no DB, no R2, no SSE.
  * Only requires OPENROUTER_API_KEY and ffmpeg (bundled via ffmpeg-static).
  */
-import { generateText } from 'ai'
+import { generateObject } from 'ai'
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
 import ffmpegStatic from 'ffmpeg-static'
 import { spawn } from 'node:child_process'
@@ -16,7 +28,16 @@ import { readFile, unlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, extname } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { buildSystemPrompt } from '../../src/server/services/prompt.js'
+import {
+  buildSystemPrompt,
+  buildDeliveryPrompt,
+  buildContentPrompt,
+} from '../../src/server/services/prompt.js'
+import {
+  singleAssessmentSchema,
+  deliverySchema,
+  contentSchema,
+} from '../../src/server/services/assessment-schema.js'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -55,20 +76,28 @@ export const SCORE_RANGES: Record<CefrLevel, [number, number]> = {
   C2: [90, 100],
 }
 
+/**
+ * Controls how the transcript is framed in the user message (single-call pipeline).
+ * 'raw'    — baseline: "Transcript:\n..."
+ * 'framed' — fix #1: ASR disclaimer + audio-trust instruction
+ */
+export type TranscriptMode = 'raw' | 'framed'
+
+/**
+ * Controls which LLM pipeline is used.
+ * 'single' — one call: audio + transcript → all 9 dimensions
+ * 'dual'   — two parallel calls: delivery (audio only) + content (transcript only)
+ */
+export type Pipeline = 'single' | 'dual'
+
 // ── Audio extraction ──────────────────────────────────────────────────────────
 
 const VIDEO_EXTENSIONS = new Set(['.mp4', '.mov', '.mkv', '.webm', '.avi'])
 
-/**
- * Given a local file path, return MP3 audio bytes.
- * Videos are converted with ffmpeg (mono, 16 kHz) — same flags as production.
- * Audio files are read directly.
- */
 export async function extractAudio(filePath: string): Promise<Uint8Array> {
   const ext = extname(filePath).toLowerCase()
 
   if (!VIDEO_EXTENSIONS.has(ext)) {
-    // Already audio — read directly
     return new Uint8Array(await readFile(filePath))
   }
 
@@ -114,19 +143,26 @@ export async function extractAudio(filePath: string): Promise<Uint8Array> {
   }
 }
 
-// ── JSON helpers ──────────────────────────────────────────────────────────────
+// ── Transcript framing ────────────────────────────────────────────────────────
 
-/** Strip markdown fences and extract JSON from an LLM response. */
-export function extractJSON(text: string): unknown {
-  const tagMatch = text.match(/<assessment>([\s\S]*?)<\/assessment>/)
-  const raw = tagMatch ? tagMatch[1].trim() : text.trim()
-  const fenceMatch = raw.match(/^```(?:json)?\s*\n?([\s\S]*?)\n?```$/m)
-  const jsonStr = fenceMatch ? fenceMatch[1].trim() : raw
-  // In evals, a parse failure is meaningful signal — no repair fallback.
-  return JSON.parse(jsonStr)
+/**
+ * Build the transcript user-message text based on the chosen mode.
+ * Only used in the single-call pipeline; dual-call sends no transcript to the delivery call.
+ */
+export function buildTranscriptText(
+  transcript: string,
+  mode: TranscriptMode,
+): string {
+  if (mode === 'framed') {
+    return (
+      `Auto-generated transcript (ASR output — may contain errors. ` +
+      `For pronunciation, fluency, and accent dimensions: trust the audio recording, not this text):\n` +
+      transcript
+    )
+  }
+  return `Transcript:\n${transcript}`
 }
 
-/** Compute overall CEFR level as the median of dimension levels (conservative). */
 export function computeOverallLevel(
   scores: Record<string, { level: string } | undefined>,
 ): CefrLevel {
@@ -150,46 +186,125 @@ export function computeOverallLevel(
 // ── Runner ────────────────────────────────────────────────────────────────────
 
 export interface RunEvalOpts {
-  /** OpenRouter model ID, e.g. 'google/gemini-2.0-flash-001' */
   model: string
-  /**
-   * Absolute path to an audio or video fixture file.
-   * Video files are converted to MP3 via ffmpeg before sending.
-   */
   audioFile: string
-  /** Interview transcript (text). Sent alongside audio, same as production. */
   transcript: string
   candidateName?: string
+  /**
+   * How to frame the transcript in the single-call pipeline.
+   * Defaults to 'framed' (matches current production after fix #1).
+   * Pass 'raw' to test the old baseline.
+   */
+  transcriptMode?: TranscriptMode
+  /**
+   * Which LLM pipeline to use.
+   * Defaults to 'single'. Pass 'dual' to test the two-call split.
+   */
+  pipeline?: Pipeline
 }
 
-/**
- * Run a single eval against one model.
- * Mirrors the production callLLM() — sends audio bytes + transcript together.
- */
-export async function runEval(
-  opts: RunEvalOpts,
-): Promise<{ result: AssessmentResult; raw: string; audioBytes: number }> {
-  const apiKey = process.env.OPENROUTER_API_KEY
-  if (!apiKey) throw new Error('OPENROUTER_API_KEY is not set')
+// ── Single-call pipeline ──────────────────────────────────────────────────────
 
-  const audioBytes = await extractAudio(opts.audioFile)
-  const openrouter = createOpenRouter({ apiKey })
-  const systemPrompt = buildSystemPrompt(opts.candidateName ?? 'Candidate')
-
-  const { text } = await generateText({
-    model: openrouter(opts.model),
+async function runSingle(
+  or: ReturnType<typeof createOpenRouter>,
+  opts: Required<RunEvalOpts>,
+  audioBytes: Uint8Array,
+): Promise<AssessmentResult> {
+  const { object } = await generateObject({
+    model: or(opts.model),
+    schema: singleAssessmentSchema,
     messages: [
-      { role: 'system', content: systemPrompt },
+      { role: 'system', content: buildSystemPrompt(opts.candidateName) },
       {
         role: 'user',
         content: [
           { type: 'file', data: audioBytes, mediaType: 'audio/mpeg' },
-          { type: 'text', text: `Transcript:\n${opts.transcript}` },
+          {
+            type: 'text',
+            text: buildTranscriptText(opts.transcript, opts.transcriptMode),
+          },
         ],
       },
     ],
   })
+  return object as AssessmentResult
+}
 
-  const parsed = extractJSON(text) as AssessmentResult
-  return { result: parsed, raw: text, audioBytes: audioBytes.byteLength }
+// ── Dual-call pipeline ────────────────────────────────────────────────────────
+
+async function runDual(
+  or: ReturnType<typeof createOpenRouter>,
+  opts: Required<RunEvalOpts>,
+  audioBytes: Uint8Array,
+): Promise<AssessmentResult> {
+  const [deliveryRes, contentRes] = await Promise.all([
+    // Call 1: delivery — audio only, no transcript
+    generateObject({
+      model: or(opts.model),
+      schema: deliverySchema,
+      messages: [
+        { role: 'system', content: buildDeliveryPrompt(opts.candidateName) },
+        {
+          role: 'user',
+          content: [
+            { type: 'file', data: audioBytes, mediaType: 'audio/mpeg' },
+          ],
+        },
+      ],
+    }),
+    // Call 2: content — transcript only
+    generateObject({
+      model: or(opts.model),
+      schema: contentSchema,
+      messages: [
+        { role: 'system', content: buildContentPrompt(opts.candidateName) },
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'text',
+              text: `Auto-generated transcript (ASR output — may contain errors):\n${opts.transcript}`,
+            },
+          ],
+        },
+      ],
+    }),
+  ])
+
+  const scores = { ...deliveryRes.object.scores, ...contentRes.object.scores }
+  const overallLevel = computeOverallLevel(scores)
+  const summary = [
+    deliveryRes.object.deliverySummary,
+    contentRes.object.contentSummary,
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  return { overallLevel, scores, summary } as AssessmentResult
+}
+
+// ── Public entry point ────────────────────────────────────────────────────────
+
+export async function runEval(
+  opts: RunEvalOpts,
+): Promise<{ result: AssessmentResult; audioBytes: number }> {
+  const apiKey = process.env.OPENROUTER_API_KEY
+  if (!apiKey) throw new Error('OPENROUTER_API_KEY is not set')
+
+  const resolved: Required<RunEvalOpts> = {
+    transcriptMode: 'framed',
+    pipeline: 'single',
+    candidateName: 'Candidate',
+    ...opts,
+  }
+
+  const audio = await extractAudio(resolved.audioFile)
+  const or = createOpenRouter({ apiKey })
+
+  const result =
+    resolved.pipeline === 'dual'
+      ? await runDual(or, resolved, audio)
+      : await runSingle(or, resolved, audio)
+
+  return { result, audioBytes: audio.byteLength }
 }

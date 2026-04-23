@@ -1,146 +1,126 @@
-# Fluency Checker
+# FluentCheck
 
-An AI-powered English fluency assessment tool for technical interviews. Upload or stream a recording, and the app produces a CEFR-aligned report covering vocabulary, grammar, fluency, coherence, pronunciation, and accent.
+An AI-powered English fluency assessment platform for hiring teams. Upload or stream a meeting recording and receive a structured CEFR report across 9 dimensions — vocabulary, grammar, fluency, coherence, pronunciation, accent, interaction, pragmatics, and task achievement.
+
+> **Full documentation lives in [`docs/`](./docs/README.md).**
+
+---
 
 ## Stack
 
-| Layer    | Tech                                                              |
-| -------- | ----------------------------------------------------------------- |
-| Frontend | React 19, TanStack Router, TanStack Query, shadcn/ui, Tailwind v4 |
-| Backend  | Hono on Node.js (`@hono/node-server`)                             |
-| Database | PostgreSQL via Drizzle ORM                                        |
-| AI       | OpenRouter (Gemini, GPT-4o audio models)                          |
-| Storage  | Cloudflare R2 (S3-compatible)                                     |
-| Auth     | Google OAuth via `@hono/oauth-providers`                          |
+| Layer | Technology |
+|-------|-----------|
+| Frontend | React 19 · TanStack Router · TanStack Query · shadcn/ui (nova) · Tailwind v4 · Vite |
+| Backend | Hono · @hono/node-server · Node.js |
+| Database | PostgreSQL · Drizzle ORM |
+| AI | OpenRouter → Gemini 2.x/3.x · GPT-4o Audio |
+| Storage | Cloudflare R2 (S3-compatible) |
+| Auth | Google OAuth · 30-day sessions |
 
-## Getting Started
+## How it works
+
+```mermaid
+sequenceDiagram
+    participant R as Recruiter
+    participant FE as Frontend
+    participant BE as Backend
+    participant R2 as Cloudflare R2
+    participant LLM as OpenRouter LLM
+
+    R->>FE: Select recording + candidate name
+    FE->>BE: GET /api/upload-url
+    BE-->>FE: presigned PUT URL
+    FE->>R2: PUT file (direct, bypasses server)
+    FE->>BE: POST /api/assess/r2
+    BE->>R2: stream file
+    BE->>BE: ffmpeg → mono 16kHz MP3
+    par Dual-call pipeline
+        BE->>LLM: delivery call (audio only)\npronunciation · fluency · accent · interaction
+        BE->>LLM: content call (transcript only)\nvocabulary · grammar · coherence · pragmatics · taskAchievement
+    end
+    LLM-->>BE: structured JSON (Zod-validated)
+    BE-->>FE: SSE stream → {stage: done, result}
+    FE-->>R: CEFR report with confidence flag
+```
+
+## Quick start
 
 ```bash
 pnpm install
-cp .env.example .env   # fill in the required env vars (see below)
-pnpm dev               # starts Vite (port 8081) + Hono API (port 8082) concurrently
+cp .env.example .env      # fill in required variables (see below)
+pnpm test:db              # start Docker Postgres + run migrations
+pnpm dev                  # Vite :8081 + Hono :8082
 ```
 
-### Required environment variables
+## Environment variables
 
-| Variable               | Description                       |
-| ---------------------- | --------------------------------- |
-| `OPENROUTER_API_KEY`   | OpenRouter API key for LLM access |
-| `R2_ACCOUNT_ID`        | Cloudflare R2 account ID          |
-| `R2_ACCESS_KEY_ID`     | R2 access key                     |
-| `R2_SECRET_ACCESS_KEY` | R2 secret key                     |
-| `R2_BUCKET`            | R2 bucket name                    |
-| `GOOGLE_CLIENT_ID`     | Google OAuth client ID            |
-| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret        |
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `DATABASE_URL` | ✅ | PostgreSQL connection string |
+| `OPENROUTER_API_KEY` | ✅ | OpenRouter API key |
+| `R2_ACCOUNT_ID` | ✅ | Cloudflare account ID |
+| `R2_ACCESS_KEY_ID` | ✅ | R2 access key |
+| `R2_SECRET_ACCESS_KEY` | ✅ | R2 secret key |
+| `R2_BUCKET` | ✅ | R2 bucket name |
+| `GOOGLE_CLIENT_ID` | ✅ | Google OAuth client ID |
+| `GOOGLE_CLIENT_SECRET` | ✅ | Google OAuth client secret |
+| `CORS_ORIGIN` | — | Allowed origin (default: `http://localhost:8081`) |
+| `PORT` | — | API port (default: `8082`) |
 
-## R2 Bucket Configuration
+## Connectivity smoke tests
 
-### CORS rule
+```bash
+pnpm exec tsx --env-file=.env scripts/test-openrouter.ts
+pnpm exec tsx --env-file=.env scripts/test-r2.ts
+```
 
-The bucket must allow PUT requests from the browser. Apply this CORS rule in the Cloudflare dashboard (**R2 → your bucket → Settings → CORS**):
+## R2 bucket setup
 
+**CORS rule** (R2 → bucket → Settings → CORS):
 ```json
-[
-  {
-    "AllowedOrigins": ["https://your-domain.com"],
-    "AllowedMethods": ["PUT"],
-    "AllowedHeaders": ["Content-Type"],
-    "MaxAgeSeconds": 3600
-  }
-]
+[{
+  "AllowedOrigins": ["https://your-domain.com"],
+  "AllowedMethods": ["PUT"],
+  "AllowedHeaders": ["Content-Type"],
+  "MaxAgeSeconds": 3600
+}]
 ```
 
-> During local development use `http://localhost:8081` as the allowed origin.
-
-### Object lifecycle policy
-
-Add a lifecycle rule on the `recordings/` prefix with a **7-day TTL**. This automatically cleans up orphaned files (e.g. from failed or abandoned assessments) so storage costs stay bounded.
+**Lifecycle rule:** add a 7-day TTL on the `recordings/` prefix to automatically purge orphaned files from failed assessments.
 
 ## Scripts
 
 ```bash
-pnpm dev          # frontend + API (concurrent)
-pnpm dev:ui       # Vite only
-pnpm dev:api      # Hono API only
-pnpm build        # production build
-pnpm test         # run all tests (single pass)
-pnpm test:watch   # run tests in watch mode
-pnpm test:db      # start Docker Postgres + run migrations
-pnpm lint         # ESLint
-pnpm format       # Prettier check
-pnpm check        # Prettier write + ESLint fix
-pnpm db:generate  # generate Drizzle migrations
-pnpm db:migrate   # run migrations against DATABASE_URL
-pnpm db:studio    # open Drizzle Studio
+pnpm dev           # frontend + API concurrent
+pnpm build         # production build → dist/
+pnpm test          # all tests (real Postgres in Docker)
+pnpm test:db       # start Docker Postgres + migrations
+pnpm lint          # ESLint
+pnpm check         # Prettier write + ESLint fix
+pnpm db:generate   # generate Drizzle migration
+pnpm db:migrate    # run pending migrations
+pnpm db:studio     # Drizzle Studio web UI
+pnpm eval          # prompt quality evals
+pnpm eval:compare  # promptfoo multi-model comparison
 ```
-
-## Architecture
-
-Two processes, one repo:
-
-```
-src/
-├── frontend/          # React app (Vite)
-│   ├── routes/        # TanStack Router file-based routes
-│   ├── features/      # Feature modules (assessments, etc.)
-│   ├── components/    # Shared UI components (shadcn)
-│   └── main.tsx
-└── server/            # Hono API
-    ├── config/        # env.ts — centralised process.env reads
-    ├── types/         # HonoEnv, SessionUser
-    ├── middleware/     # session guard, error handler
-    ├── services/      # Pure business logic (no Hono Context)
-    ├── handlers/      # Context-aware request handlers
-    ├── routes/        # Wiring only — registers handlers on Hono app
-    └── db/            # Drizzle schema, repository, migrations
-```
-
-The clean `services/` → `handlers/` → `routes/` separation keeps business logic free of HTTP context, which makes it directly testable.
 
 ## Testing
 
-Tests use a real PostgreSQL database in Docker — no mocking.
-
-### Prerequisites
-
-Docker must be running. The test suite starts the container automatically.
-
-### Run tests
+Tests run against a real PostgreSQL database in Docker — no mocking.
 
 ```bash
 pnpm test
 ```
 
-On first run, the global setup will:
+The global setup starts the container, creates `fluency_test`, and runs all migrations. Each test calls `cleanDb()` in `beforeEach` to truncate tables. Tests are fully isolated and share one DB pool (`singleFork: true`).
 
-1. Start `docker compose up -d`
-2. Create a `fluency_test` database
-3. Run all Drizzle migrations against it
+## Documentation
 
-Subsequent runs skip Docker startup if the container is already running.
-
-### Test structure
-
-| Layer                | File                                                                                                        |
-| -------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Pure functions       | `services/grain.test.ts`, `services/assessment.test.ts`, `services/prompt.test.ts`                          |
-| Validators           | `lib/validation.test.ts`                                                                                    |
-| Repository (real DB) | `db/repository.test.ts`                                                                                     |
-| Handlers (real DB)   | `handlers/me.test.ts`, `handlers/assessments.test.ts`, `handlers/models.test.ts`, `handlers/upload.test.ts` |
-
-Each DB test calls `cleanDb()` in `beforeEach` to truncate all tables, then seeds the required fixtures. Tests are isolated and can run in any order.
-
-### Test infrastructure files
-
-- `vitest.config.ts` — vitest config; `singleFork: true` keeps all tests in one process sharing the DB pool
-- `src/server/test/global-setup.ts` — Docker + DB creation + migrations (runs once)
-- `src/server/test/helpers.ts` — `cleanDb()` and `seedUser()` utilities
-
-## Database
-
-Migrations live in `drizzle/`. To generate a new migration after changing `src/server/db/schema.ts`:
-
-```bash
-pnpm db:generate
-pnpm db:migrate
-```
+| Doc | Contents |
+|-----|---------|
+| [`docs/architecture.md`](./docs/architecture.md) | System design, technology decisions, data flow diagrams |
+| [`docs/assessment-pipeline.md`](./docs/assessment-pipeline.md) | End-to-end pipeline, dual-call LLM design, confidence flagging |
+| [`docs/database.md`](./docs/database.md) | Schema ERD, table descriptions, migration history |
+| [`docs/api.md`](./docs/api.md) | All endpoints with request/response shapes |
+| [`docs/development.md`](./docs/development.md) | Local setup, adding endpoints/routes/components |
+| [`docs/llm-configuration.md`](./docs/llm-configuration.md) | Research-backed accuracy roadmap (calibration, acoustic features) |

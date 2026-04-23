@@ -17,6 +17,7 @@ export async function handleAssessR2(c: Context<HonoEnv>): Promise<Response> {
     model,
     candidateName,
     debug,
+    pipeline,
   } = validateAssessR2Form(body)
 
   const intent = await consumeUploadIntent(objectKey, user.id)
@@ -44,7 +45,10 @@ export async function handleAssessR2(c: Context<HonoEnv>): Promise<Response> {
   })
 
   return streamSSE(c, async (stream) => {
-    const log = (msg: string) => (debug ? dbg(stream, msg) : Promise.resolve())
+    const log = async (msg: string) => {
+      console.log(`[assess/r2:${assessmentId}] ${msg}`)
+      if (debug) await dbg(stream, msg)
+    }
     await runR2Assessment({
       assessmentId,
       userId: user.id,
@@ -55,6 +59,7 @@ export async function handleAssessR2(c: Context<HonoEnv>): Promise<Response> {
       originalFileName,
       contentType: fileContentType,
       debug,
+      pipeline,
       stream,
       log,
     })

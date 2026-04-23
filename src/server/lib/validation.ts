@@ -56,6 +56,7 @@ const AssessR2FormSchema = z.object({
   model: modelSchema,
   candidateName: z.string().default(''),
   debug: z.boolean().default(false),
+  pipeline: z.enum(['single', 'dual']).default('dual'),
 })
 
 export type AssessR2FormData = z.infer<typeof AssessR2FormSchema>
@@ -76,6 +77,7 @@ const GrainAssessSchema = z.object({
   model: modelSchema,
   candidateName: z.string().default(''),
   debug: z.boolean().default(false),
+  pipeline: z.enum(['single', 'dual']).default('dual'),
 })
 
 export type GrainAssessData = z.infer<typeof GrainAssessSchema>
