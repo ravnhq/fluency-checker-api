@@ -91,6 +91,37 @@ The `upload_intent` table prevents replay attacks: each `objectKey` can be consu
 
 ---
 
+## Why Node streams instead of loading files into memory
+
+Once the server needs the file (for ffmpeg), it has two options: read the whole thing into a `Buffer` first, or stream it directly to disk. We always choose streams.
+
+A 150 MB recording loaded into a `Buffer` occupies 150 MB of Node.js heap for the entire duration of the ffmpeg conversion — which can take 10–30 s. With multiple concurrent assessments running, this stacks:
+
+```
+3 concurrent assessments × 150 MB = 450 MB heap pressure
+```
+
+Node.js runs a single-threaded event loop. The garbage collector pauses the loop to reclaim memory. Large buffers cause longer, more frequent GC pauses, which delays SSE writes to other clients and makes the server feel slow under load.
+
+The streaming alternative keeps the heap flat:
+
+```mermaid
+flowchart LR
+    R2[R2 GetObject\nReadable stream] -->|pipeline| DISK[temp file on disk]
+    DISK --> FFMPEG[ffmpeg child process\nreads from disk]
+    FFMPEG --> MP3[output MP3\ntemp file]
+    MP3 -->|readFile| LLM[LLM API call\nUint8Array]
+    MP3 -->|unlink| CLEAN[cleanup]
+```
+
+`pipeline(r2Stream, createWriteStream(inputPath))` from `node:stream/promises` drains the R2 response body chunk-by-chunk directly to disk without ever holding more than a single chunk in memory. Node.js's backpressure mechanism automatically pauses the R2 source if the disk write falls behind, preventing unbounded buffering.
+
+The final step — reading the MP3 into a `Uint8Array` to send to the LLM — does load the compressed audio into memory, but by then ffmpeg has already reduced the file to a fraction of its original size (a 150 MB video becomes roughly 3–8 MB of mono 16 kHz MP3). That size is acceptable to buffer for the API call.
+
+The same principle applies to the Grain download path: `putObjectStream` uses the AWS SDK's `Upload` class which chunks the Grain response body in 5 MB parts and uploads them to R2 without buffering the full recording in heap.
+
+---
+
 ## Why SSE instead of polling
 
 The assessment takes 20–90 seconds. The two realistic choices are polling (`GET /api/assessments/:id` every N seconds) and a persistent connection.
