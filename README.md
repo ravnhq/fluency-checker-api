@@ -1,10 +1,21 @@
-# FluentCheck
+# English Coordinator
 
-An AI-powered English fluency assessment platform for hiring teams. Upload or stream a meeting recording and receive a structured CEFR report across 9 dimensions — vocabulary, grammar, fluency, coherence, pronunciation, accent, interaction, pragmatics, and task achievement.
+The system Ravn's English coordinator runs the English program from: set and track every team member's English level, log review notes, assign homework, and collect rated recordings — all from one admin view. Each team member gets a self-service view of their own level, reviews, homework, and recordings. The built-in English fluency analysis pipeline generates the ratings and timestamped feedback underneath it.
 
+> **PRD:** [ravn-labs-prds/prds/english-coordinator.md](https://github.com/ravnhq/ravn-labs-prds/blob/master/prds/english-coordinator.md)
 > **Full documentation lives in [`docs/`](./docs/README.md).**
 
 ---
+
+## Product overview
+
+Two roles, two views:
+
+- **Coordinator / admin view** — one surface spanning the whole roster: everyone's level and history, who's submitted recordings, who has open homework, and per-member actions (set level, write a review, assign homework).
+- **Team member view** — each person's single source of truth: their overall English level, reviews from the coordinator, assigned homework, and their recordings with ratings.
+- **Analysis pipeline** — recordings (uploaded or pulled from Grain) are scored by the existing AI assessment pipeline: a structured CEFR report across 9 dimensions (vocabulary, grammar, fluency, coherence, pronunciation, accent, interaction, pragmatics, task achievement) with timestamped, evidence-backed feedback.
+
+A team member's English data is personal: members see only their own; the coordinator sees everyone they manage.
 
 ## Stack
 
@@ -17,17 +28,17 @@ An AI-powered English fluency assessment platform for hiring teams. Upload or st
 | Storage | Cloudflare R2 (S3-compatible) |
 | Auth | Google OAuth · 30-day sessions |
 
-## How it works
+## How the assessment pipeline works
 
 ```mermaid
 sequenceDiagram
-    participant R as Recruiter
+    participant C as Coordinator
     participant FE as Frontend
     participant BE as Backend
     participant R2 as Cloudflare R2
     participant LLM as OpenRouter LLM
 
-    R->>FE: Select recording + candidate name
+    C->>FE: Select recording + candidate name
     FE->>BE: GET /api/upload-url
     BE-->>FE: presigned PUT URL
     FE->>R2: PUT file (direct, bypasses server)
@@ -40,7 +51,7 @@ sequenceDiagram
     end
     LLM-->>BE: structured JSON (Zod-validated)
     BE-->>FE: SSE stream → {stage: done, result}
-    FE-->>R: CEFR report with confidence flag
+    FE-->>C: CEFR report with confidence flag
 ```
 
 ## Quick start
