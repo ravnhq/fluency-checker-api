@@ -1,6 +1,6 @@
-# FluentCheck — Complete Guide
+# English Coordinator — Complete Guide
 
-FluentCheck is an automated English fluency assessment platform for hiring teams. It takes a job interview recording, runs it through a multimodal LLM pipeline, and returns a structured CEFR-aligned report (A1–C2) across 9 linguistic dimensions — in real time, while the recruiter is still on the call.
+English Coordinator is the system Ravn's English coordinator runs the English program from. At its core is an automated fluency assessment pipeline: it takes a recording of an English conversation, runs it through a multimodal LLM pipeline, and returns a structured CEFR-aligned report (A1–C2) across 9 linguistic dimensions — streamed in real time.
 
 ---
 
