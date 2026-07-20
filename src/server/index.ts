@@ -18,6 +18,7 @@ import settingsRoute from './routes/settings'
 import grainRoute from './routes/grain'
 import modelsRoute from './routes/models'
 import uploadRoute from './routes/upload'
+import externalRoute from './routes/external/index'
 
 const app = new Hono<HonoEnv>()
 
@@ -29,9 +30,12 @@ app.use('/api/*', bodyLimit({ maxSize: 5 * 1024 * 1024 })) // 5 MB — large fil
 app.get('/api/health', (c) => c.json({ ok: true }))
 app.route('/api/auth', authRoute)
 
-// Session guard for all /api/* except /api/auth/*
+// Session guard for all /api/* except /api/auth/* and /api/v1/external/* —
+// the latter is a separate trust boundary, guarded by requireServiceToken
+// inside externalRoute instead of a browser cookie session.
 app.use('/api/*', async (c, next) => {
   if (c.req.path.startsWith('/api/auth/')) return next()
+  if (c.req.path.startsWith('/api/v1/external/')) return next()
   return requireSession(c, next)
 })
 
@@ -42,6 +46,7 @@ app.route('/api', settingsRoute)
 app.route('/api', grainRoute)
 app.route('/api', modelsRoute)
 app.route('/api', uploadRoute)
+app.route('/api/v1/external', externalRoute)
 
 // In production, serve the built frontend
 const isProduction = process.env.NODE_ENV === 'production'
