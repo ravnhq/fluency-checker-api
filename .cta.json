@@ -1,5 +1,5 @@
 {
-  "projectName": "english-coordinator",
+  "projectName": "fluency-checker-api",
   "mode": "file-router",
   "typescript": true,
   "tailwind": true,

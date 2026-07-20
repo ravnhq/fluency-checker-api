@@ -1,21 +1,22 @@
-# English Coordinator
+# Fluency Checker API
 
-The system Ravn's English coordinator runs the English program from: set and track every team member's English level, log review notes, assign homework, and collect rated recordings — all from one admin view. Each team member gets a self-service view of their own level, reviews, homework, and recordings. The built-in English fluency analysis pipeline generates the ratings and timestamped feedback underneath it.
+AI-powered English fluency assessment, delivered as an API. Send a recording and get back a structured CEFR report across 9 dimensions — vocabulary, grammar, fluency, coherence, pronunciation, accent, interaction, pragmatics, and task achievement.
 
-> **PRD:** [ravn-labs-prds/prds/english-coordinator.md](https://github.com/ravnhq/ravn-labs-prds/blob/master/prds/english-coordinator.md)
+Fluency Checker API is the fluency-scoring service behind the **English Coordinator** platform. English Coordinator — the app Ravn's English Coordinator team runs its English program from (set and track levels, log reviews, assign homework, collect rated recordings) — **calls this service's external `/assess` API** to score recordings; every rating and timestamped note it shows is generated here. This repo is that API, plus its own operator UI for running assessments directly.
+
+> **This API:** [ravnhq/fluency-checker-api](https://github.com/ravnhq/fluency-checker-api) · **Consumer:** [ravnhq/english-coordinator-1](https://github.com/ravnhq/english-coordinator-1)
 > **Full documentation lives in [`docs/`](./docs/README.md).**
 
 ---
 
-## Product overview
+## Where it fits
 
-Two roles, two views:
+**English Coordinator** ([ravnhq/english-coordinator-1](https://github.com/ravnhq/english-coordinator-1)) is the product the team uses day to day: a coordinator/admin view over the whole roster (levels, history, reviews, homework, recordings) and a per-member self-service view. It calls this API for every score.
 
-- **Coordinator / admin view** — one surface spanning the whole roster: everyone's level and history, who's submitted recordings, who has open homework, and per-member actions (set level, write a review, assign homework).
-- **Team member view** — each person's single source of truth: their overall English level, reviews from the coordinator, assigned homework, and their recordings with ratings.
-- **Analysis pipeline** — recordings (uploaded or pulled from Grain) are scored by the existing AI assessment pipeline: a structured CEFR report across 9 dimensions (vocabulary, grammar, fluency, coherence, pronunciation, accent, interaction, pragmatics, task achievement) with timestamped, evidence-backed feedback.
+- **English Coordinator owns** the roster, levels, reviews, homework, and per-member access rules — members see only their own data; the coordinator sees everyone they manage.
+- **Fluency Checker API owns** the scoring: recordings (uploaded or pulled from Grain) run through the AI assessment pipeline and come back as a structured CEFR report across 9 dimensions (vocabulary, grammar, fluency, coherence, pronunciation, accent, interaction, pragmatics, task achievement) with timestamped, evidence-backed feedback.
 
-A team member's English data is personal: members see only their own; the coordinator sees everyone they manage.
+**Integration point:** English Coordinator authenticates with an API key and POSTs recordings to the external `/assess` endpoint. This repo is that API, plus its own operator UI for running assessments directly.
 
 ## Stack
 

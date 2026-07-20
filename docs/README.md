@@ -1,6 +1,6 @@
-# English Coordinator — Documentation Index
+# Fluency Checker API — Documentation Index
 
-English Coordinator is the system Ravn's English coordinator runs the English program from ([PRD](https://github.com/ravnhq/ravn-labs-prds/blob/master/prds/english-coordinator.md)). Its core is an automated English fluency assessment pipeline that evaluates spoken English across 9 CEFR dimensions using multimodal LLMs, streaming results in real time.
+Fluency Checker API is the automated English fluency assessment service behind the **English Coordinator** platform ([english-coordinator-1](https://github.com/ravnhq/english-coordinator-1)), which calls its `/assess` endpoint for every score. It evaluates spoken English across 9 CEFR dimensions using multimodal LLMs, streaming results in real time.
 
 ## Documents
 
