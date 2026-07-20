@@ -9,10 +9,9 @@ import {
 import {
   singleAssessmentSchema,
   deliverySchema,
-  contentSchema
-  
+  contentSchema,
 } from './assessment-schema'
-import type {SingleAssessment} from './assessment-schema';
+import type { SingleAssessment } from './assessment-schema'
 import { extractAudioFromVideo, extractAudioFromR2 } from './audio'
 import { putObjectStream, deleteObject } from './r2'
 import { dbg } from '../lib/sse'
@@ -159,7 +158,7 @@ export interface RunGrainAssessmentOpts extends BaseAssessOpts {
   sourceType: string
 }
 
-async function callLLM(
+export async function callLLM(
   model: string,
   audioBytes: Uint8Array,
   transcript: string,
@@ -206,7 +205,7 @@ async function callLLM(
  * Both calls run in parallel. Results are merged and overallLevel is
  * recomputed from all 9 dimension scores.
  */
-async function callLLMDual(
+export async function callLLMDual(
   model: string,
   audioBytes: Uint8Array,
   transcript: string,
@@ -361,7 +360,9 @@ export async function runR2Assessment(
   } finally {
     // Always delete the R2 object — success or failure
     await deleteObject(objectKey).catch((e: Error) =>
-      console.warn(`[assess:${assessmentId}] cleanup failed for ${objectKey}: ${e.message}`),
+      console.warn(
+        `[assess:${assessmentId}] cleanup failed for ${objectKey}: ${e.message}`,
+      ),
     )
     console.log(`[assess:${assessmentId}] cleanup done — deleted ${objectKey}`)
   }
@@ -538,7 +539,9 @@ export async function runGrainAssessment(
     // Always delete the R2 object — success or failure — if one was created
     if (r2Key) {
       await deleteObject(r2Key).catch((e: Error) =>
-        console.warn(`[assess:${assessmentId}] cleanup failed for ${r2Key}: ${e.message}`),
+        console.warn(
+          `[assess:${assessmentId}] cleanup failed for ${r2Key}: ${e.message}`,
+        ),
       )
       console.log(`[assess:${assessmentId}] cleanup done — deleted ${r2Key}`)
     }
