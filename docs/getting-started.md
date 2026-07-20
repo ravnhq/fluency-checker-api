@@ -1,6 +1,6 @@
-# FluentCheck — Complete Guide
+# Fluency Checker — Complete Guide
 
-FluentCheck is an automated English fluency assessment platform for hiring teams. It takes a job interview recording, runs it through a multimodal LLM pipeline, and returns a structured CEFR-aligned report (A1–C2) across 9 linguistic dimensions — in real time, while the recruiter is still on the call.
+Fluency Checker is the automated English fluency assessment backend behind the English Coordinator platform. It takes a recording of an English conversation, runs it through a multimodal LLM pipeline, and returns a structured CEFR-aligned report (A1–C2) across 9 linguistic dimensions — streamed in real time.
 
 ---
 

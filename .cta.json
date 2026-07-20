@@ -1,5 +1,5 @@
 {
-  "projectName": "english-level",
+  "projectName": "fluency-checker",
   "mode": "file-router",
   "typescript": true,
   "tailwind": true,
