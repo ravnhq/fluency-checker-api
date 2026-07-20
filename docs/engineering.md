@@ -6,7 +6,7 @@
 
 ## What the system does
 
-FluentCheck takes a recording of a job interview and produces a CEFR-aligned English fluency report. A recruiter uploads a file (or selects a Grain recording), picks a candidate name and model, and within 30–90 seconds receives scores across 9 linguistic dimensions with a confidence flag and evidence-backed summaries.
+The Fluency Checker API takes a recording of an English conversation and produces a CEFR-aligned fluency report. The user uploads a file (or selects a Grain recording), picks a candidate name and model, and within 30–90 seconds receives scores across 9 linguistic dimensions with a confidence flag and evidence-backed summaries.
 
 The hard part is not the UI or the database. The hard part is getting the LLM to **listen to the audio** instead of reading the transcript.
 

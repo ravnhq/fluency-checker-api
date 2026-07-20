@@ -1,10 +1,22 @@
-# FluentCheck
+# Fluency Checker API
 
-An AI-powered English fluency assessment platform for hiring teams. Upload or stream a meeting recording and receive a structured CEFR report across 9 dimensions — vocabulary, grammar, fluency, coherence, pronunciation, accent, interaction, pragmatics, and task achievement.
+AI-powered English fluency assessment, delivered as an API. Send a recording and get back a structured CEFR report across 9 dimensions — vocabulary, grammar, fluency, coherence, pronunciation, accent, interaction, pragmatics, and task achievement.
 
+Fluency Checker API is the fluency-scoring service behind the **English Coordinator** platform. English Coordinator — the app Ravn's English Coordinator team runs its English program from (set and track levels, log reviews, assign homework, collect rated recordings) — **calls this service's external `/assess` API** to score recordings; every rating and timestamped note it shows is generated here. This repo is that API, plus its own operator UI for running assessments directly.
+
+> **This API:** [ravnhq/fluency-checker-api](https://github.com/ravnhq/fluency-checker-api) · **Consumer:** [ravnhq/english-coordinator-1](https://github.com/ravnhq/english-coordinator-1)
 > **Full documentation lives in [`docs/`](./docs/README.md).**
 
 ---
+
+## Where it fits
+
+**English Coordinator** ([ravnhq/english-coordinator-1](https://github.com/ravnhq/english-coordinator-1)) is the product the team uses day to day: a coordinator/admin view over the whole roster (levels, history, reviews, homework, recordings) and a per-member self-service view. It calls this API for every score.
+
+- **English Coordinator owns** the roster, levels, reviews, homework, and per-member access rules — members see only their own data; the coordinator sees everyone they manage.
+- **Fluency Checker API owns** the scoring: recordings (uploaded or pulled from Grain) run through the AI assessment pipeline and come back as a structured CEFR report across 9 dimensions (vocabulary, grammar, fluency, coherence, pronunciation, accent, interaction, pragmatics, task achievement) with timestamped, evidence-backed feedback.
+
+**Integration point:** English Coordinator authenticates with an API key and POSTs recordings to the external `/assess` endpoint. This repo is that API, plus its own operator UI for running assessments directly.
 
 ## Stack
 
@@ -17,17 +29,17 @@ An AI-powered English fluency assessment platform for hiring teams. Upload or st
 | Storage | Cloudflare R2 (S3-compatible) |
 | Auth | Google OAuth · 30-day sessions |
 
-## How it works
+## How the assessment pipeline works
 
 ```mermaid
 sequenceDiagram
-    participant R as Recruiter
+    participant C as Coordinator
     participant FE as Frontend
     participant BE as Backend
     participant R2 as Cloudflare R2
     participant LLM as OpenRouter LLM
 
-    R->>FE: Select recording + candidate name
+    C->>FE: Select recording + candidate name
     FE->>BE: GET /api/upload-url
     BE-->>FE: presigned PUT URL
     FE->>R2: PUT file (direct, bypasses server)
@@ -40,7 +52,7 @@ sequenceDiagram
     end
     LLM-->>BE: structured JSON (Zod-validated)
     BE-->>FE: SSE stream → {stage: done, result}
-    FE-->>R: CEFR report with confidence flag
+    FE-->>C: CEFR report with confidence flag
 ```
 
 ## Quick start

@@ -1,6 +1,6 @@
 # CEFR Assessment with LLMs — Research Reference & Project Recommendations
 
-### FluncyCheck Engineering Reference · April 2026
+### Fluency Checker Engineering Reference · April 2026
 
 ---
 
@@ -19,7 +19,7 @@ A practical summary of the research behind automated CEFR scoring using multimod
 5. [What Acoustic Features Actually Predict CEFR](#5-acoustic-features)
 6. [Known Failure Modes and Biases](#6-failure-modes-and-biases)
 7. [What Production Systems Do (Duolingo, ETS, Cambridge)](#7-production-systems)
-8. [Recommendations for FluncyCheck](#8-recommendations-for-fluencycheck)
+8. [Recommendations for Fluency Checker](#8-recommendations-for-fluency-checker)
 9. [Reference Index](#9-reference-index)
 
 ---
@@ -82,7 +82,7 @@ That's a large, consistent gain. The reason is straightforward: a single call fo
 
 **An important nuance from the same study:** LLMs are systematically harsher than humans on grammar and more generous on coherence. If you combine sub-scores with equal weighting, the grammar harshness will drag overall levels down unfairly. Per-dimension calibration (or at minimum, de-weighting grammar slightly) compensates for this.
 
-**For FluncyCheck specifically**, the dimensions split naturally by evidence source:
+**For Fluency Checker specifically**, the dimensions split naturally by evidence source:
 
 | Dimension                                 | Primary evidence   |
 | ----------------------------------------- | ------------------ |
@@ -96,7 +96,7 @@ That's a large, consistent gain. The reason is straightforward: a single call fo
 
 ## 4. The Audio-Transcript Problem
 
-**This is the most critical finding for FluncyCheck's architecture.**
+**This is the most critical finding for Fluency Checker's architecture.**
 
 A 2025 study by Gadhia et al. — "When Audio-LLMs Don't Listen" (arXiv `2602.11488`) — tested what happens when the audio and transcript contain conflicting information. They measured how often the model chose to follow the transcript over the audio (Text Dominance Ratio, TDR).
 
@@ -148,9 +148,9 @@ Acoustic features and their published correlation with perceived proficiency, ac
 
 **The critical insight:** Fluency and speech-rate features alone explain 50–70% of variance in perceived L2 proficiency across A2–C1. A model that can't access these features — or is distracted from them by a transcript — will struggle to separate adjacent levels.
 
-**Practical implication for FluncyCheck:** Gemini _can_ observe these from raw audio, but only when not anchored to text. Injecting pre-computed acoustic metrics as structured numbers in the prompt is an additional safeguard — it makes these features explicit and harder to ignore.
+**Practical implication for Fluency Checker:** Gemini _can_ observe these from raw audio, but only when not anchored to text. Injecting pre-computed acoustic metrics as structured numbers in the prompt is an additional safeguard — it makes these features explicit and harder to ignore.
 
-**FluncyCheck already has the video file and ffmpeg-static in the pipeline** (used for audio extraction before the LLM call). That same ffmpeg step can be extended to compute acoustic features from the candidate-only audio segment — no new dependency needed.
+**Fluency Checker already has the video file and ffmpeg-static in the pipeline** (used for audio extraction before the LLM call). That same ffmpeg step can be extended to compute acoustic features from the candidate-only audio segment — no new dependency needed.
 
 The approach is a two-step server-side pipeline:
 
@@ -426,7 +426,7 @@ Published F1 scores for German CEFR classification (arXiv `2512.06483`):
 | **B2** | **0.681** |
 | C2     | ~0.98     |
 
-B2 is the hardest level to classify correctly. This is relevant to FluncyCheck because B2 is typically the threshold between "functional professional English" and "not yet."
+B2 is the hardest level to classify correctly. This is relevant to Fluency Checker because B2 is typically the threshold between "functional professional English" and "not yet."
 
 ### L1/Demographic bias
 
@@ -472,7 +472,7 @@ The key lesson from all three: **no production system uses a single general LLM 
 
 ---
 
-## 8. Recommendations for FluncyCheck
+## 8. Recommendations for Fluency Checker
 
 Based on the research above, here are the concrete changes ordered by impact vs effort.
 
@@ -660,4 +660,4 @@ for (const [l1, group] of Object.entries(byL1)) {
 
 ---
 
-_Document compiled April 2026 · Based on published research through early 2026 · For FluncyCheck internal use_
+_Document compiled April 2026 · Based on published research through early 2026 · For Fluency Checker internal use_

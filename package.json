@@ -1,5 +1,5 @@
 {
-  "name": "english-level",
+  "name": "fluency-checker-api",
   "private": true,
   "type": "module",
   "imports": {

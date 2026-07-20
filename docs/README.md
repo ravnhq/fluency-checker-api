@@ -1,6 +1,6 @@
-# FluentCheck — Documentation Index
+# Fluency Checker API — Documentation Index
 
-FluentCheck is an automated English fluency assessment platform built for hiring teams. It evaluates candidates' spoken English across 9 CEFR dimensions using multimodal LLMs, streaming results in real time.
+Fluency Checker API is the automated English fluency assessment service behind the **English Coordinator** platform ([english-coordinator-1](https://github.com/ravnhq/english-coordinator-1)), which calls its `/assess` endpoint for every score. It evaluates spoken English across 9 CEFR dimensions using multimodal LLMs, streaming results in real time.
 
 ## Documents
 

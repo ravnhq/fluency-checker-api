@@ -52,7 +52,7 @@ function LoginPage() {
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/20">
             <Languages className="h-5 w-5" />
           </div>
-          <span className="text-xl font-semibold">Fluent</span>
+          <span className="text-xl font-semibold">Fluency Checker</span>
         </div>
 
         <div className="space-y-8">
@@ -92,7 +92,7 @@ function LoginPage() {
           </ul>
         </div>
 
-        <p className="text-sm text-white/50">&copy; 2026 Fluent</p>
+        <p className="text-sm text-white/50">&copy; 2026 Fluency Checker</p>
       </div>
 
       {/* Right panel */}

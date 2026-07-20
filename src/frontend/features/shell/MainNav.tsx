@@ -46,7 +46,9 @@ export function MainNav({ user, onLogout }: MainNavProps) {
           <div className="w-7 h-7 rounded-lg bg-indigo-600 dark:bg-indigo-500 flex items-center justify-center">
             <Languages className="w-4 h-4 text-white" strokeWidth={2} />
           </div>
-          <span className="text-base font-semibold tracking-tight">Fluent</span>
+          <span className="text-base font-semibold tracking-tight">
+            Fluency Checker
+          </span>
         </Link>
 
         <nav className="hidden md:flex items-center gap-1">
@@ -93,7 +95,7 @@ export function MainNav({ user, onLogout }: MainNavProps) {
                       strokeWidth={2}
                     />
                   </div>
-                  Fluent
+                  Fluency Checker
                 </SheetTitle>
               </SheetHeader>
               <nav className="flex flex-col gap-1 px-4 pt-2">
