@@ -3,6 +3,7 @@ import { z } from 'zod/v4'
 import { HTTPException } from 'hono/http-exception'
 import { createUploadUrl } from '../services/r2'
 import { createUploadIntent } from '../db/repository'
+import { sanitizeFileName } from '../lib/filename'
 import type { HonoEnv } from '../types/index'
 
 const MAX_FILE_SIZE = 200 * 1024 * 1024 // 200 MB
@@ -23,26 +24,6 @@ const UploadUrlSchema = z.object({
       message: `File size must be under ${MAX_FILE_SIZE / 1024 / 1024}MB`,
     }),
 })
-
-/** Strip dangerous characters and length-limit a user-supplied file name. */
-export function sanitizeFileName(raw: string): string {
-  const lastDot = raw.lastIndexOf('.')
-  const lastSlash = Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\'))
-  // Only treat as an extension if the dot comes after the last path separator
-  const dotIsExtension = lastDot > lastSlash && lastDot > 0
-
-  const rawBase = dotIsExtension ? raw.slice(0, lastDot) : raw
-  const rawExt = dotIsExtension ? raw.slice(lastDot + 1) : ''
-
-  const ext = rawExt
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '')
-    .slice(0, 10)
-  // Dots are intentionally excluded from the base allowlist to prevent path traversal
-  const base = rawBase.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80) || 'file'
-
-  return ext ? `${base}.${ext}` : base
-}
 
 export async function handleGetUploadUrl(
   c: Context<HonoEnv>,

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
-import { handleGetUploadUrl, sanitizeFileName } from './upload'
+import { handleGetUploadUrl } from './upload'
+import { sanitizeFileName } from '../lib/filename'
 import type { HonoEnv } from '../types/index'
 
 vi.mock('../services/r2', () => ({
