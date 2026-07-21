@@ -3,8 +3,8 @@ import pg from 'pg'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 
-const TEST_DB_URL = 'postgresql://postgres:postgres@localhost:5432/fluency_test'
-const ADMIN_DB_URL = 'postgresql://postgres:postgres@localhost:5432/postgres'
+const TEST_DB_URL = 'postgresql://postgres:postgres@localhost:5434/fluency_test'
+const ADMIN_DB_URL = 'postgresql://postgres:postgres@localhost:5434/postgres'
 
 async function waitForPostgres(maxMs = 15_000): Promise<void> {
   const start = Date.now()

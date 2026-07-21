@@ -91,7 +91,7 @@ Fill in the values:
 
 | Variable | What it is | Where to get it |
 |---|---|---|
-| `DATABASE_URL` | PostgreSQL connection string | Local default: `postgresql://postgres:postgres@localhost:5432/fluency` |
+| `DATABASE_URL` | PostgreSQL connection string | Local default: `postgresql://postgres:postgres@localhost:5434/fluency` |
 | `OPENROUTER_API_KEY` | API key for LLM routing | openrouter.ai → Keys |
 | `GOOGLE_CLIENT_ID` | OAuth app client ID | Google Cloud Console → Credentials |
 | `GOOGLE_CLIENT_SECRET` | OAuth app client secret | Google Cloud Console → Credentials |

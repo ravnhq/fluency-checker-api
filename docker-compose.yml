@@ -6,7 +6,9 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - '5432:5432'
+      # Host port 5434, not 5432 — avoids clashing with other local Postgres
+      # containers (e.g. a sibling project's dev DB also on 5432).
+      - '5434:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
