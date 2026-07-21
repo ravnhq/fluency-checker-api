@@ -48,9 +48,13 @@ app.route('/api', modelsRoute)
 app.route('/api', uploadRoute)
 app.route('/api/v1/external', externalRoute)
 
-// In production, serve the built frontend
+// In production, serve the built frontend — but the backend-only image
+// (Dockerfile's `runner-backend` target, used for the GCP/external API
+// deployment) never has a dist/ to serve, so skip this entirely rather than
+// crash on a missing dist/index.html the first time a non-API GET arrives.
 const isProduction = process.env.NODE_ENV === 'production'
-if (isProduction) {
+const hasBuiltFrontend = fs.existsSync(path.resolve('dist', 'index.html'))
+if (isProduction && hasBuiltFrontend) {
   app.use('/*', serveStatic({ root: './dist', index: 'index.html' }))
   // SPA fallback: any non-API GET that didn't match a static file
   app.get('*', (c) => {

@@ -22,8 +22,14 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile --prod
 
-# ─── Stage 4: runtime ─────────────────────────────────────────────────────────
-FROM node:20-slim AS runner
+# ─── Stage 4: runtime base — everything except the frontend dist/ ─────────────
+# Shared by both runner targets below. `runner` (the default, last stage —
+# `docker build .` with no --target) adds the built frontend for the
+# interactive product's own deployment (AWS). `runner-backend` skips it
+# entirely, for the GCP/external-API deployment, which never serves a
+# frontend — build it with `docker build --target runner-backend .` (or via
+# docker-compose.yml's `api` service, which pins this target).
+FROM node:20-slim AS runner-base
 
 # libgomp1 — required by the ffmpeg-static pre-compiled binary
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -36,9 +42,6 @@ WORKDIR /app
 
 # Copy production node_modules from prod-deps stage
 COPY --from=prod-deps /app/node_modules ./node_modules
-
-# Copy built frontend
-COPY --from=build /app/dist ./dist
 
 # Copy server source + migration assets
 COPY src/server/  ./src/server/
@@ -60,3 +63,11 @@ COPY scripts/docker-entrypoint.sh /docker-entrypoint.sh
 RUN chmod +x /docker-entrypoint.sh
 
 ENTRYPOINT ["/docker-entrypoint.sh"]
+
+# ─── Stage 5a: backend-only runner (GCP/external API) ──────────────────────────
+FROM runner-base AS runner-backend
+
+# ─── Stage 5b: full runner (default — interactive product, AWS) ───────────────
+FROM runner-base AS runner
+
+COPY --from=build /app/dist ./dist
