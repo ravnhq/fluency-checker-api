@@ -19,6 +19,7 @@ import grainRoute from './routes/grain'
 import modelsRoute from './routes/models'
 import uploadRoute from './routes/upload'
 import externalRoute from './routes/external/index'
+import internalRoute from './routes/internal'
 
 const app = new Hono<HonoEnv>()
 
@@ -47,6 +48,11 @@ app.route('/api', grainRoute)
 app.route('/api', modelsRoute)
 app.route('/api', uploadRoute)
 app.route('/api/v1/external', externalRoute)
+
+// Outside /api/* entirely — a different trust boundary again (Cloud Tasks
+// OIDC, not a browser session or the external service token), and not
+// under /api/* so neither of the guards above ever touch it.
+app.route('/internal', internalRoute)
 
 // In production, serve the built frontend — but the backend-only image
 // (Dockerfile's `runner-backend` target, used for the GCP/external API
