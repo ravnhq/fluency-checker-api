@@ -12,5 +12,55 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+  # S3-compatible local stand-in for Cloudflare R2 — see README for how to
+  # point R2_ENDPOINT at this instead of a real R2 bucket for local dev.
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - '9000:9000' # S3 API
+      - '9001:9001' # Web console
+    volumes:
+      - minio_data:/data
+
+  # One-shot: creates the dev bucket, then exits. Re-running `docker compose
+  # up` is safe — `mc mb -p` (--ignore-existing) no-ops if it already exists.
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 minioadmin minioadmin; do sleep 1; done;
+      mc mb -p local/fluency-dev;
+      exit 0
+      "
+
+  # The API server itself, for local dev when you want Docker Desktop's logs
+  # view instead of a background process. Builds the same production image
+  # used for deployment — rebuild (`docker compose up -d --build api`) to
+  # pick up code changes, there's no source hot-reload here.
+  #
+  # DATABASE_URL/EXTERNAL_DATABASE_URL/R2_ENDPOINT are overridden below to use
+  # Docker's internal service DNS (db, minio) — the localhost-based values in
+  # .env are for running the server directly on the host instead.
+  api:
+    build: .
+    env_file: .env
+    environment:
+      CLOUD_PROVIDER: local
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/fluency
+      EXTERNAL_DATABASE_URL: postgresql://postgres:postgres@db:5432/fluency_external
+      R2_ENDPOINT: http://minio:9000
+    ports:
+      - '8082:8082'
+    depends_on:
+      - db
+      - minio
+
 volumes:
   postgres_data:
+  minio_data:

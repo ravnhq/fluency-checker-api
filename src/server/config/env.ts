@@ -12,6 +12,10 @@ export const env = {
   R2_BUCKET: get('R2_BUCKET'),
   R2_ACCESS_KEY_ID: get('R2_ACCESS_KEY_ID'),
   R2_SECRET_ACCESS_KEY: get('R2_SECRET_ACCESS_KEY'),
+  // Optional — overrides the R2 endpoint for local dev (e.g. a MinIO
+  // container via docker-compose). Unset in production; R2_ACCOUNT_ID
+  // constructs the real R2 endpoint instead.
+  R2_ENDPOINT: get('R2_ENDPOINT'),
   PORT: get('PORT', '8082'),
 } as const
 

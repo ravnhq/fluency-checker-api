@@ -12,7 +12,11 @@ import { env } from '../config/env'
 
 const s3 = new S3Client({
   region: 'auto',
-  endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+  endpoint:
+    env.R2_ENDPOINT || `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+  // MinIO (and most non-R2 S3-compatible stores) need path-style addressing
+  // (host/bucket/key) rather than R2's virtual-hosted-style (bucket.host/key).
+  forcePathStyle: !!env.R2_ENDPOINT,
   credentials: {
     accessKeyId: env.R2_ACCESS_KEY_ID,
     secretAccessKey: env.R2_SECRET_ACCESS_KEY,
