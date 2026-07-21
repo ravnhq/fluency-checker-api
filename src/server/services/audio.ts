@@ -7,8 +7,10 @@ import { pipeline } from 'node:stream/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import type { Readable } from 'node:stream'
 import { formatBytes } from '../../frontend/lib/format'
 import { getObjectStream } from './r2'
+import { getObjectStream as getGcsObjectStream } from './gcs'
 import type { SSEStream } from '../lib/sse'
 
 export const VIDEO_TYPES = new Set([
@@ -114,17 +116,21 @@ export async function extractAudioFromVideo(
 }
 
 /**
- * Stream a recording from R2 and extract audio.
- * Both audio and video are written to a temp file first to avoid buffering
- * large files in heap memory.
+ * Stream a recording from object storage and extract audio. Both audio and
+ * video are written to a temp file first to avoid buffering large files in
+ * heap memory.
  * - Audio files: stream → temp file → read back as Uint8Array
  * - Video files: stream → temp file → ffmpeg → read MP3
+ *
+ * Storage-agnostic — takes a stream fetcher so the R2 (interactive product)
+ * and GCS (external API) paths share this logic without duplicating it.
  */
-export async function extractAudioFromR2(
-  objectKey: string,
+async function extractAudioFromObjectStream(
+  fetchStream: () => Promise<Readable>,
   contentType: string,
   stream: SSEStream,
   log: (msg: string) => Promise<void>,
+  sourceLabel: string,
 ): Promise<Uint8Array> {
   const isVideo = VIDEO_TYPES.has(contentType)
 
@@ -139,10 +145,10 @@ export async function extractAudioFromR2(
   const outputPath = join(tmpdir(), `${uuid}-output.mp3`)
 
   try {
-    await log(`streaming from R2 to disk: ${inputPath}`)
+    await log(`streaming from ${sourceLabel} to disk: ${inputPath}`)
     const t0 = Date.now()
-    const r2Stream = await getObjectStream(objectKey)
-    await pipeline(r2Stream, createWriteFile(inputPath))
+    const objectStream = await fetchStream()
+    await pipeline(objectStream, createWriteFile(inputPath))
     const { size } = await stat(inputPath)
     await log(`wrote ${formatBytes(size)} in ${Date.now() - t0}ms`)
 
@@ -175,6 +181,38 @@ export async function extractAudioFromR2(
       )
     }
   }
+}
+
+/** Interactive product's storage — Cloudflare R2. */
+export async function extractAudioFromR2(
+  objectKey: string,
+  contentType: string,
+  stream: SSEStream,
+  log: (msg: string) => Promise<void>,
+): Promise<Uint8Array> {
+  return extractAudioFromObjectStream(
+    () => getObjectStream(objectKey),
+    contentType,
+    stream,
+    log,
+    'R2',
+  )
+}
+
+/** External API's storage — GCS (or fake-gcs-server for local dev). */
+export async function extractAudioFromGCS(
+  objectKey: string,
+  contentType: string,
+  stream: SSEStream,
+  log: (msg: string) => Promise<void>,
+): Promise<Uint8Array> {
+  return extractAudioFromObjectStream(
+    () => getGcsObjectStream(objectKey),
+    contentType,
+    stream,
+    log,
+    'GCS',
+  )
 }
 
 function createWriteFile(path: string) {
