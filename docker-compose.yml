@@ -39,15 +39,48 @@ services:
       exit 0
       "
 
+  # Local GCS-compatible emulator — stand-in for real Google Cloud Storage,
+  # used by the external API only (services/gcs.ts). MinIO/R2 above remains
+  # the interactive product's storage; these are two separate storage
+  # backends by design (see the GCP deployment plan).
+  fake-gcs:
+    image: fsouza/fake-gcs-server:latest
+    command: -scheme http -port 4443
+    ports:
+      - '4443:4443'
+    volumes:
+      - fake_gcs_data:/data
+
+  # One-shot: creates the dev bucket via the real GCS JSON API fake-gcs-server
+  # implements. Re-running `docker compose up` is safe — a 409 (already
+  # exists) is swallowed by `|| true`.
+  fake-gcs-init:
+    image: curlimages/curl:latest
+    depends_on:
+      - fake-gcs
+    entrypoint: >
+      /bin/sh -c "
+      until curl -sf 'http://fake-gcs:4443/storage/v1/b?project=fluency-checker-local'; do sleep 1; done;
+      curl -s -X POST 'http://fake-gcs:4443/storage/v1/b?project=fluency-checker-local' -H 'Content-Type: application/json' -d '{\"name\":\"fluency-dev-gcs\"}' || true;
+      exit 0
+      "
+
   # The API server itself, for local dev when you want Docker Desktop's logs
   # view instead of a background process. Builds the runner-backend target
   # (no frontend build/copy — this deployment never serves one) — rebuild
   # (`docker compose up -d --build api`) to pick up code changes, there's no
   # source hot-reload here.
   #
-  # DATABASE_URL/EXTERNAL_DATABASE_URL/R2_ENDPOINT are overridden below to use
-  # Docker's internal service DNS (db, minio) — the localhost-based values in
-  # .env are for running the server directly on the host instead.
+  # DATABASE_URL/EXTERNAL_DATABASE_URL/R2_ENDPOINT/GCS_* are overridden below
+  # to use Docker's internal service DNS (db, minio, fake-gcs) — the
+  # localhost-based values in .env are for running the server directly on
+  # the host instead.
+  #
+  # GCS_CLIENT_EMAIL/GCS_PRIVATE_KEY: a throwaway RSA keypair generated
+  # solely to satisfy the GCS SDK's V4 signed-URL signing requirement
+  # against fake-gcs-server locally. It grants no access to anything real —
+  # production swaps this for keyless signBlob using Cloud Run's own service
+  # account identity (see the GCP deployment plan), no key ever stored.
   api:
     build:
       context: .
@@ -58,12 +91,20 @@ services:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/fluency
       EXTERNAL_DATABASE_URL: postgresql://postgres:postgres@db:5432/fluency_external
       R2_ENDPOINT: http://minio:9000
+      GCS_BUCKET: fluency-dev-gcs
+      GCS_PROJECT_ID: fluency-checker-local
+      GCS_EMULATOR_HOST: http://fake-gcs:4443
+      GCS_CLIENT_EMAIL: fake-local-signer@fluency-checker-local.iam.gserviceaccount.com
+      GCS_PRIVATE_KEY: "-----BEGIN PRIVATE KEY-----\nMIIEvwIBADANBgkqhkiG9w0BAQEFAASCBKkwggSlAgEAAoIBAQDmhoGblRESRPrf\nPlTKBM714iHpKYALJNtI/s9W88Fm336VpGkxOHyzYEI2VXy+6IYcqnHi0eQafgRj\nq92GkHiEkSLkm433PgItkq5eYnsknZFBXeNmqlFLWrEYAhXQH9hbIGzANvVAO8JP\nwO1bXaVKQvHEPMCYa28JVoubK2uGDAyPRrHl7E8v4yJrmha03LZSka9+BEgMpesd\nj3y5wzx2cgFmaN+R7baOHN5h/m2w17qpDdN8I9gvzLCw3JksSRPmmtKop0rm4pK6\nFzsBB7M+/02AfOjZcrzgx6wNW7eC71x1N9skEe+4hkKXBXcBz+51NgFkJWPHLG51\nBP1z/U2pAgMBAAECggEAHg6RnZiNFkW6NBtrcL+5wGOQqlcH4+wVT2ox3JOBtwkS\n9y3trUZBNB4r4+u3jSjCO8CZgsp9JFsj9V72TlJN9HL8CrShiQgjvo9ufs32YmrN\nAqncOYmheeLETm4PLAjK6+7JXzKLPanNBxsPl6cZIxqhbUXCkt0HKD+JilzZ8ysl\npu1kpz/rXg9R9TFvYohj5X+Tv3ajDvAtqzec5rhS9uEBl/Zvil2PizucDjvcqD5R\nZcrtLTPDdUBXf58/fXuNufJrcOn8eoFa6OLUM8hfE0ip2eWCSm03cdZ9I4JnBfjc\nZUGfjYjjIU6JDIPFApPrcWHUwmdue65AJqFM13UzhQKBgQD4NJrjAduxbD0ftj/I\nHh1uoCK7Z0z0MhZQ8/gNNXP8/3NRHeH7HVj1eIKbqNS0zq/+pi/nwMAw8sA1o+Cn\nOffLydpsygiram4R5AV0T3F7aHZ2pIT386p4eRVwODUomECfNbGSRoUuX1CpQsjT\n6kXhOz4S1aG53N6/h9O/KVigawKBgQDtw8QeFVSTKMyv6oxZ6hHsmEuBKiXkB4W6\nPJtqp0uDMjW1jpmpYdLcrs762zLsQpBsDBWlQ7RnL4NlRYZDO8aYU98vJ4bxjyeO\nVyu30NEfMSsflUEgFcLwN/GJsjtse4m6lAnXKogIIsioP0VekLIbNVEORroK8v/i\nfVd8pMI/OwKBgQDL7MSY4Ez1L73kkSNEMuHxoyYGHPBP7dsB9gCGMbWzVtoS+l9R\npyIQxEtiwsrIJszYhwfy/B2r2bZsG9GW83yQ9a49FZ0b4RzAHD0S+7Z8My6pebA5\n2/vicXFYuwWJ7dWiOUZErSX9HJi0CEfiPKffToJIjTcL8tkcOeeSNtE3MwKBgQCr\n3ARHJm3ijOwe/++BEoLwPEjfTSLkR1eu/R3too0fgMx3tmJ1n4L2BtkPVB/jzF1t\n6/I9acndh+d27SEWOf/bnUxGXlDZC/uwlGvCSwrNfBHKm2zejzw/vIA3YoA3crhk\nB5txTonTL6lQi6NNrlM+/XPgWNkjDvBMuwLg0oqhfwKBgQDMNmLmOLGejvZSVFBh\nBZA6h43zG7gry8Yc9Nmf1tfJHg0YUU1OROtCBaNwkRvKPj9DZSlZ/b3H250kWXLp\ncHDa6L9vC3xbUrcyrH7TLE84XXxeFZBH0i9ArlDPRWXQGzCDHNaY70nLyjjc08Sl\nvMDZQsbgLL8cbf81/9JLEuq37Q==\n-----END PRIVATE KEY-----\n"
     ports:
       - '8082:8082'
     depends_on:
       - db
       - minio
+      - fake-gcs
+      - fake-gcs-init
 
 volumes:
   postgres_data:
   minio_data:
+  fake_gcs_data:
