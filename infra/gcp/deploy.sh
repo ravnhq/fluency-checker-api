@@ -125,8 +125,14 @@ if $DO_INIT; then
     2>/dev/null || warn "Cloud Tasks queue already exists — skipping."
 
   info "Creating GCS bucket (${GCS_BUCKET})…"
+  # --uniform-bucket-level-access: IAM-only access control, no legacy
+  # per-object ACLs to accidentally misconfigure.
+  # --public-access-prevention=enforced: this bucket holds recordings —
+  # candidate/employee data — never publicly readable, even by mistake.
   gcloud storage buckets create "gs://${GCS_BUCKET}" \
     --location="$GCP_REGION" \
+    --uniform-bucket-level-access \
+    --public-access-prevention=enforced \
     2>/dev/null || warn "GCS bucket already exists — skipping."
 
   info "Setting a 2-day lifecycle rule on the bucket (temporary recordings only)…"
@@ -148,18 +154,23 @@ JSON
     2>/dev/null || warn "Cloud Tasks service account already exists — skipping."
 
   info "Granting the runtime SA least-privilege access…"
-  gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
+  # All bindings below are scoped to the specific bucket/queue/service-account
+  # resource, not the project — a compromised runtime SA should only be able
+  # to touch this app's own bucket, queue, and secrets, nothing else in the
+  # project. (secretmanager.secretAccessor is granted per-secret, inside
+  # set_secret() below, since the secrets don't exist yet at --init time.)
+  gcloud storage buckets add-iam-policy-binding "gs://${GCS_BUCKET}" \
     --member="serviceAccount:${RUNTIME_SA}" \
-    --role="roles/secretmanager.secretAccessor" --condition=None &>/dev/null
-  gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
+    --role="roles/storage.objectAdmin" &>/dev/null
+  gcloud tasks queues add-iam-policy-binding "$CLOUD_TASKS_QUEUE" \
+    --location="$GCP_REGION" \
     --member="serviceAccount:${RUNTIME_SA}" \
-    --role="roles/storage.objectAdmin" --condition=None &>/dev/null
-  gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
-    --member="serviceAccount:${RUNTIME_SA}" \
-    --role="roles/cloudtasks.enqueuer" --condition=None &>/dev/null
-  gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
-    --member="serviceAccount:${RUNTIME_SA}" \
-    --role="roles/iam.serviceAccountTokenCreator" --condition=None &>/dev/null
+    --role="roles/cloudtasks.enqueuer" &>/dev/null
+  # Self-grant only (not a project-wide grant) — lets the runtime SA mint
+  # short-lived signed URLs for its own identity via signBlob (needed since
+  # Cloud Run has no private key to sign with directly). A project-level
+  # serviceAccountTokenCreator grant would let it impersonate ANY service
+  # account in the project — a privilege-escalation path this app never needs.
   gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" \
     --member="serviceAccount:${RUNTIME_SA}" \
     --role="roles/iam.serviceAccountTokenCreator" &>/dev/null
@@ -197,6 +208,12 @@ if $DO_SET_SECRETS; then
       echo -n "$value" | gcloud secrets create "$secret_name" --data-file=- &>/dev/null
       success "  Created: ${secret_name}"
     fi
+
+    # Scoped to this specific secret, not the whole project — the runtime SA
+    # only ever needs to read the handful of secrets this app owns.
+    gcloud secrets add-iam-policy-binding "$secret_name" \
+      --member="serviceAccount:${RUNTIME_SA}" \
+      --role="roles/secretmanager.secretAccessor" &>/dev/null
   }
 
   set_secret "openrouter-key"             "$OPENROUTER_API_KEY"
