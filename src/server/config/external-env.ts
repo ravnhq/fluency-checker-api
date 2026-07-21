@@ -37,3 +37,32 @@ export function getGcsConfig(): GcsConfig {
     privateKey: process.env.GCS_PRIVATE_KEY || undefined,
   }
 }
+
+/**
+ * Cloud Tasks config for the "real queue" processing mode. Unset
+ * (CLOUD_TASKS_QUEUE absent) means "direct" mode — process jobs in-process,
+ * today's behavior — since no GCP project/queue exists yet. See
+ * services/external-queue.ts.
+ */
+export interface CloudTasksConfig {
+  projectId: string
+  location: string
+  queue: string
+  /** Full base URL of this service, e.g. https://fluency-checker-xyz.a.run.app */
+  internalBaseUrl: string
+  /** Service account Cloud Tasks uses to sign the OIDC token on each task. */
+  serviceAccountEmail: string
+}
+
+export function getCloudTasksConfig(): CloudTasksConfig | null {
+  const queue = process.env.CLOUD_TASKS_QUEUE
+  if (!queue) return null
+
+  return {
+    projectId: process.env.CLOUD_TASKS_PROJECT_ID ?? '',
+    location: process.env.CLOUD_TASKS_LOCATION ?? '',
+    queue,
+    internalBaseUrl: process.env.CLOUD_TASKS_INTERNAL_BASE_URL ?? '',
+    serviceAccountEmail: process.env.CLOUD_TASKS_SERVICE_ACCOUNT_EMAIL ?? '',
+  }
+}
