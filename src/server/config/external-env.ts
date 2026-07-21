@@ -12,3 +12,28 @@ export function getExternalJwtSecrets(): string[] {
     process.env.EXTERNAL_JWT_SECRET_NEXT,
   ].filter((secret): secret is string => !!secret)
 }
+
+export interface GcsConfig {
+  bucket: string
+  projectId: string
+  /** Set for local dev — points the client at fake-gcs-server instead of real GCS. */
+  emulatorHost?: string
+  /**
+   * Local service-account-key-based signing, for presigned URLs against
+   * fake-gcs-server. Production swaps this for keyless `signBlob` using the
+   * Cloud Run service's own identity — no key ever stored — once real GCP
+   * IAM access exists (see the GCP deployment plan).
+   */
+  clientEmail?: string
+  privateKey?: string
+}
+
+export function getGcsConfig(): GcsConfig {
+  return {
+    bucket: process.env.GCS_BUCKET ?? '',
+    projectId: process.env.GCS_PROJECT_ID || 'fluency-checker-local',
+    emulatorHost: process.env.GCS_EMULATOR_HOST || undefined,
+    clientEmail: process.env.GCS_CLIENT_EMAIL || undefined,
+    privateKey: process.env.GCS_PRIVATE_KEY || undefined,
+  }
+}
