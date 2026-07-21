@@ -1,7 +1,7 @@
 import type { Context } from 'hono'
 import { z } from 'zod/v4'
 import { HTTPException } from 'hono/http-exception'
-import { createUploadUrl } from '../../services/r2'
+import { createUploadUrl } from '../../services/gcs'
 import { createExternalUploadIntent } from '../../db/external-repository'
 import { sanitizeFileName } from '../../lib/filename'
 

@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { handleExternalUploadUrl } from './upload'
 
-vi.mock('../../services/r2', () => ({
+vi.mock('../../services/gcs', () => ({
   createUploadUrl: vi
     .fn()
     .mockResolvedValue('https://storage.example.com/presigned-url'),

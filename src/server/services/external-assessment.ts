@@ -5,8 +5,8 @@ import {
   computeConfidence,
   toUserError,
 } from './assessment'
-import { extractAudioFromR2 } from './audio'
-import { deleteObject } from './r2'
+import { extractAudioFromGCS } from './audio'
+import { deleteObject } from './gcs'
 import {
   setExternalAssessmentStage,
   completeExternalAssessment,
@@ -15,10 +15,10 @@ import {
 import type { SSEStream } from '../lib/sse'
 
 // There is no live SSE connection for job-based external processing.
-// extractAudioFromR2 only ever calls stream.writeSSE() once, to announce the
-// extracting_audio stage — a stage this path already tracks via the DB row
-// instead, so a no-op sink is safe here. Only .writeSSE is ever invoked on
-// this object by the functions we call, so the cast is safe.
+// extractAudioFromGCS only ever calls stream.writeSSE() once, to announce
+// the extracting_audio stage — a stage this path already tracks via the DB
+// row instead, so a no-op sink is safe here. Only .writeSSE is ever invoked
+// on this object by the functions we call, so the cast is safe.
 const NOOP_STREAM = { writeSSE: async () => {} } as unknown as SSEStream
 
 export interface RunExternalAssessmentOpts {
@@ -46,7 +46,7 @@ export async function runExternalAssessment(
 
   try {
     await setExternalAssessmentStage(jobId, 'processing_audio')
-    const audioBytes = await extractAudioFromR2(
+    const audioBytes = await extractAudioFromGCS(
       objectKey,
       contentType,
       NOOP_STREAM,
