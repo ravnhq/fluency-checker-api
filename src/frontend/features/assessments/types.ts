@@ -65,6 +65,29 @@ export interface DimensionScore {
   summary: string
 }
 
+// Mirrors English Coordinator's own Mistake type exactly (see
+// ../english-coordinator-1/apps/web/src/lib/mock/types.ts).
+export type MistakeType =
+  | 'Verb tense'
+  | 'Preposition'
+  | 'Article'
+  | 'Word choice'
+  | 'Agreement'
+  | 'False friend'
+  | 'Filler'
+  | 'Pronunciation'
+
+export type MistakeSeverity = 'minor' | 'moderate' | 'major'
+
+export interface Mistake {
+  type: MistakeType
+  said: string
+  fix: string
+  tip: string
+  timeSec: number
+  severity: MistakeSeverity
+}
+
 export interface AssessmentResult {
   overallLevel: CefrLevel
   confidence?: 'high' | 'medium' | 'low'
@@ -80,6 +103,7 @@ export interface AssessmentResult {
     taskAchievement?: DimensionScore
   }
   summary: string
+  mistakes: Mistake[]
 }
 
 export interface Assessment {

@@ -282,8 +282,12 @@ export async function callLLMDual(
   const overallLevel = computeOverallLevel(
     scores,
   ) as SingleAssessment['overallLevel']
+  const mistakes = [
+    ...deliveryRes.object.mistakes,
+    ...contentRes.object.mistakes,
+  ]
 
-  return { overallLevel, scores, summary }
+  return { overallLevel, scores, summary, mistakes }
 }
 
 export async function runR2Assessment(

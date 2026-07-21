@@ -8,6 +8,27 @@ const dimensionScore = z.object({
   summary: z.string().min(10),
 })
 
+// Mirrors English Coordinator's own Mistake type exactly (see
+// ../english-coordinator-1/apps/web/src/lib/mock/types.ts) so results line up
+// 1:1 across both repos with no translation layer.
+const mistake = z.object({
+  type: z.enum([
+    'Verb tense',
+    'Preposition',
+    'Article',
+    'Word choice',
+    'Agreement',
+    'False friend',
+    'Filler',
+    'Pronunciation',
+  ]),
+  said: z.string().min(1),
+  fix: z.string().min(1),
+  tip: z.string().min(1),
+  timeSec: z.number().min(0),
+  severity: z.enum(['minor', 'moderate', 'major']),
+})
+
 // ── Single-call pipeline ──────────────────────────────────────────────────────
 // Used by system-prompt.txt — all 9 dimensions in one response.
 
@@ -25,11 +46,13 @@ export const singleAssessmentSchema = z.object({
     taskAchievement: dimensionScore,
   }),
   summary: z.string().min(10),
+  mistakes: z.array(mistake),
 })
 
 // ── Dual-call pipeline — call 1: delivery ─────────────────────────────────────
 // Used by system-prompt-delivery.txt — audio-only: pronunciation, fluency,
-// accent, interaction.
+// accent, interaction. Mistakes here are limited to audio-only-detectable
+// types (Filler, Pronunciation) — see callLLMDual's merge in assessment.ts.
 
 export const deliverySchema = z.object({
   scores: z.object({
@@ -39,11 +62,13 @@ export const deliverySchema = z.object({
     interaction: dimensionScore,
   }),
   deliverySummary: z.string().min(10),
+  mistakes: z.array(mistake),
 })
 
 // ── Dual-call pipeline — call 2: content ──────────────────────────────────────
 // Used by system-prompt-content.txt — transcript-only: vocabulary, grammar,
-// coherence, pragmatics, taskAchievement.
+// coherence, pragmatics, taskAchievement. Mistakes here are limited to
+// transcript-legible types — see callLLMDual's merge in assessment.ts.
 
 export const contentSchema = z.object({
   scores: z.object({
@@ -54,8 +79,10 @@ export const contentSchema = z.object({
     taskAchievement: dimensionScore,
   }),
   contentSummary: z.string().min(10),
+  mistakes: z.array(mistake),
 })
 
+export type Mistake = z.infer<typeof mistake>
 export type SingleAssessment = z.infer<typeof singleAssessmentSchema>
 export type DeliveryResult = z.infer<typeof deliverySchema>
 export type ContentResult = z.infer<typeof contentSchema>

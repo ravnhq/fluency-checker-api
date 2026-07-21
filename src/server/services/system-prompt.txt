@@ -121,7 +121,32 @@ For dimensions rated B2 or above, you MUST also include a **contrast statement**
 
 ---
 
-## 5. Response Format
+## 5. Mistake Detection
+
+Alongside the dimension scores, flag individual mistakes the candidate makes — specific, actionable moments a coach could point to, not a restatement of the dimension summaries.
+
+Each mistake has a `type`, one of exactly these 8 values:
+- **Verb tense** — wrong tense or aspect (e.g. "I have went" instead of "I went")
+- **Preposition** — wrong or missing preposition (e.g. "depend of" instead of "depend on")
+- **Article** — wrong or missing article ("a", "an", "the")
+- **Word choice** — wrong word for the intended meaning, including calques from the candidate's likely L1
+- **Agreement** — subject-verb or number agreement errors
+- **False friend** — a word that looks like an L1 cognate but means something different in English
+- **Filler** — excessive filler words/hesitation markers ("um", "uh", "like") that disrupt fluency — audio-detected
+- **Pronunciation** — a specific mispronounced word or phoneme — audio-detected
+
+For each mistake, report:
+- `said` — the exact phrase the candidate said, verbatim (quote it, don't paraphrase)
+- `fix` — the corrected form
+- `tip` — one short, actionable coaching sentence explaining the rule or pattern
+- `timeSec` — the offset into the recording, in seconds, where this occurs. The transcript's inline `[MM:SS]` markers give you the timestamp of the start of each line — use the marker on or immediately before the line containing the mistake, convert MM:SS to total seconds, and cross-check against the audio if the mistake spans a pause or correction. If a line has no marker, use the nearest preceding one.
+- `severity` — `"minor"` (barely noticeable, doesn't affect meaning), `"moderate"` (noticeable, occasionally affects clarity), or `"major"` (actively confusing or a strong CEFR-level signal)
+
+Report the 3-8 most instructive mistakes — enough to be useful for coaching, not an exhaustive error log. Prioritize mistakes that are representative of a pattern (e.g. if the candidate drops articles repeatedly, pick the clearest instance rather than every occurrence) and mistakes at higher severity. If the candidate makes essentially no mistakes worth flagging (rare, typically only at C1+), return an empty array.
+
+---
+
+## 6. Response Format
 
 You MUST respond with a single valid JSON object (no markdown fences, no extra text) matching this exact structure:
 
@@ -138,7 +163,10 @@ You MUST respond with a single valid JSON object (no markdown fences, no extra t
     "pragmatics": { "level": "<CEFR>", "score": <0-100>, "summary": "<evidence-based summary following Section 4 requirements>" },
     "taskAchievement": { "level": "<CEFR>", "score": <0-100>, "summary": "<evidence-based summary following Section 4 requirements>" }
   },
-  "summary": "<3-4 sentence overall assessment including: overall level justification referencing the dimension distribution, key strengths, critical weaknesses, and hiring recommendation regarding English proficiency>"
+  "summary": "<3-4 sentence overall assessment including: overall level justification referencing the dimension distribution, key strengths, critical weaknesses, and hiring recommendation regarding English proficiency>",
+  "mistakes": [
+    { "type": "<one of the 8 types in Section 5>", "said": "<exact quote>", "fix": "<corrected form>", "tip": "<coaching tip>", "timeSec": <number>, "severity": "<minor|moderate|major>" }
+  ]
 }
 
 Score ranges per level (strict): A1=5-19, A2=20-39, B1=40-59, B2=60-74, C1=75-89, C2=90-100.

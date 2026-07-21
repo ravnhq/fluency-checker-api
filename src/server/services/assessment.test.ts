@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { computeOverallLevel, computeConfidence, toUserError } from './assessment'
+import {
+  computeOverallLevel,
+  computeConfidence,
+  toUserError,
+} from './assessment'
 import {
   singleAssessmentSchema,
   deliverySchema,
@@ -47,11 +51,17 @@ describe('computeOverallLevel', () => {
 
   it('handles all 9 standard dimensions', () => {
     const allB2 = Object.fromEntries(
-      ['vocabulary', 'grammar', 'fluency', 'coherence', 'pronunciation',
-        'accent', 'interaction', 'pragmatics', 'taskAchievement'].map((k) => [
-        k,
-        { level: 'B2' },
-      ]),
+      [
+        'vocabulary',
+        'grammar',
+        'fluency',
+        'coherence',
+        'pronunciation',
+        'accent',
+        'interaction',
+        'pragmatics',
+        'taskAchievement',
+      ].map((k) => [k, { level: 'B2' }]),
     )
     expect(computeOverallLevel(allB2)).toBe('B2')
   })
@@ -106,12 +116,16 @@ describe('computeConfidence', () => {
 
 describe('toUserError', () => {
   it('maps AWS signature errors to a storage credentials message', () => {
-    const err = new Error('The request signature we calculated does not match the signature you provided. Check your secret access key and signing method.')
+    const err = new Error(
+      'The request signature we calculated does not match the signature you provided. Check your secret access key and signing method.',
+    )
     expect(toUserError(err)).toMatch(/storage credentials/i)
   })
 
   it('maps Access Denied to a storage access message', () => {
-    expect(toUserError(new Error('Access Denied'))).toMatch(/storage access denied/i)
+    expect(toUserError(new Error('Access Denied'))).toMatch(
+      /storage access denied/i,
+    )
   })
 
   it('maps NoSuchKey to a file-not-found message', () => {
@@ -119,7 +133,9 @@ describe('toUserError', () => {
   })
 
   it('maps OpenRouter user-not-found to a credentials message', () => {
-    expect(toUserError(new Error('User not found.'))).toMatch(/AI provider credentials/i)
+    expect(toUserError(new Error('User not found.'))).toMatch(
+      /AI provider credentials/i,
+    )
   })
 
   it('maps rate limit errors', () => {
@@ -127,11 +143,15 @@ describe('toUserError', () => {
   })
 
   it('maps Grain download failures', () => {
-    expect(toUserError(new Error('Failed to download Grain recording: 403'))).toMatch(/grain/i)
+    expect(
+      toUserError(new Error('Failed to download Grain recording: 403')),
+    ).toMatch(/grain/i)
   })
 
   it('maps ffmpeg errors', () => {
-    expect(toUserError(new Error('ffmpeg exited with code 1'))).toMatch(/audio extraction/i)
+    expect(toUserError(new Error('ffmpeg exited with code 1'))).toMatch(
+      /audio extraction/i,
+    )
   })
 
   it('returns a generic safe fallback for unknown errors', () => {
@@ -148,7 +168,11 @@ describe('toUserError', () => {
 // ── Zod schemas ───────────────────────────────────────────────────────────────
 
 describe('singleAssessmentSchema', () => {
-  const validDim = { level: 'B1', score: 50, summary: 'Adequate performance on this dimension.' }
+  const validDim = {
+    level: 'B1',
+    score: 50,
+    summary: 'Adequate performance on this dimension.',
+  }
 
   it('accepts a valid 9-dimension result', () => {
     const result = singleAssessmentSchema.safeParse({
@@ -165,6 +189,7 @@ describe('singleAssessmentSchema', () => {
         taskAchievement: validDim,
       },
       summary: 'Overall the candidate demonstrated B1 proficiency.',
+      mistakes: [],
     })
     expect(result.success).toBe(true)
   })
@@ -181,15 +206,107 @@ describe('singleAssessmentSchema', () => {
   it('rejects a score outside 0-100', () => {
     const result = singleAssessmentSchema.safeParse({
       overallLevel: 'B1',
-      scores: { vocabulary: { level: 'B1', score: 150, summary: 'x'.repeat(10) } },
+      scores: {
+        vocabulary: { level: 'B1', score: 150, summary: 'x'.repeat(10) },
+      },
       summary: 'x'.repeat(10),
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('rejects when mistakes is missing', () => {
+    const result = singleAssessmentSchema.safeParse({
+      overallLevel: 'B1',
+      scores: {
+        vocabulary: validDim,
+        grammar: validDim,
+        fluency: validDim,
+        coherence: validDim,
+        pronunciation: validDim,
+        accent: validDim,
+        interaction: validDim,
+        pragmatics: validDim,
+        taskAchievement: validDim,
+      },
+      summary: 'Overall the candidate demonstrated B1 proficiency.',
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('accepts a populated mistakes array with all fields', () => {
+    const result = singleAssessmentSchema.safeParse({
+      overallLevel: 'B1',
+      scores: {
+        vocabulary: validDim,
+        grammar: validDim,
+        fluency: validDim,
+        coherence: validDim,
+        pronunciation: validDim,
+        accent: validDim,
+        interaction: validDim,
+        pragmatics: validDim,
+        taskAchievement: validDim,
+      },
+      summary: 'Overall the candidate demonstrated B1 proficiency.',
+      mistakes: [
+        {
+          type: 'Verb tense',
+          said: 'I have went there',
+          fix: 'I went there',
+          tip: 'Use simple past for completed actions with a specific time.',
+          timeSec: 42.5,
+          severity: 'moderate',
+        },
+      ],
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it('rejects a mistake with an invalid type', () => {
+    const result = singleAssessmentSchema.safeParse({
+      overallLevel: 'B1',
+      scores: {},
+      summary: 'x'.repeat(10),
+      mistakes: [
+        {
+          type: 'Spelling',
+          said: 'x',
+          fix: 'y',
+          tip: 'z',
+          timeSec: 1,
+          severity: 'minor',
+        },
+      ],
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('rejects a mistake with a negative timeSec', () => {
+    const result = singleAssessmentSchema.safeParse({
+      overallLevel: 'B1',
+      scores: {},
+      summary: 'x'.repeat(10),
+      mistakes: [
+        {
+          type: 'Filler',
+          said: 'um',
+          fix: '(remove filler)',
+          tip: 'z',
+          timeSec: -1,
+          severity: 'minor',
+        },
+      ],
     })
     expect(result.success).toBe(false)
   })
 })
 
 describe('deliverySchema', () => {
-  const validDim = { level: 'B2', score: 65, summary: 'Good delivery on this dimension.' }
+  const validDim = {
+    level: 'B2',
+    score: 65,
+    summary: 'Good delivery on this dimension.',
+  }
 
   it('accepts valid delivery dimensions', () => {
     const result = deliverySchema.safeParse({
@@ -200,6 +317,7 @@ describe('deliverySchema', () => {
         interaction: validDim,
       },
       deliverySummary: 'Clear pronunciation with minimal accent interference.',
+      mistakes: [],
     })
     expect(result.success).toBe(true)
   })
@@ -214,7 +332,11 @@ describe('deliverySchema', () => {
 })
 
 describe('contentSchema', () => {
-  const validDim = { level: 'B2', score: 65, summary: 'Good content on this dimension.' }
+  const validDim = {
+    level: 'B2',
+    score: 65,
+    summary: 'Good content on this dimension.',
+  }
 
   it('accepts valid content dimensions', () => {
     const result = contentSchema.safeParse({
@@ -225,7 +347,9 @@ describe('contentSchema', () => {
         pragmatics: validDim,
         taskAchievement: validDim,
       },
-      contentSummary: 'Good range of vocabulary with occasional grammar errors.',
+      contentSummary:
+        'Good range of vocabulary with occasional grammar errors.',
+      mistakes: [],
     })
     expect(result.success).toBe(true)
   })
