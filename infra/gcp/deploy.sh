@@ -1,0 +1,306 @@
+#!/usr/bin/env bash
+# deploy.sh — Build, publish, and deploy fluency-checker's EXTERNAL API to
+# GCP Cloud Run.
+#
+# DRAFT — written before GCP admin permissions were available (no project,
+# Artifact Registry repo, Cloud SQL instance, Cloud Tasks queue, or GCS
+# bucket exist yet). Nothing here has been run. Expect to adjust flag names,
+# resource names, and IAM bindings once real access exists — see the GCP
+# deployment plan's Track B for what's still pending.
+#
+# This deploys ONLY the backend-only image (Dockerfile's `runner-backend`
+# target) that serves /api/v1/external/* for English Coordinator. The
+# interactive product's own AWS deployment (infra/aws/) is separate and
+# untouched by this script.
+#
+# Deliberately NOT a Terraform port of infra/aws/ — Cloud Run collapses the
+# ALB + ECS cluster/service/task-def + CloudFront + S3 resources that
+# justify Terraform on the AWS side into one resource. A plain gcloud
+# script is proportionate to that much flatter footprint; revisit if the
+# GCP footprint grows (multiple environments, more services).
+#
+# Usage:
+#   ./infra/gcp/deploy.sh [flags]
+#
+# Flags:
+#   --init          One-time setup: enable required APIs, create the
+#                   Artifact Registry repo, the Cloud Tasks queue, and the
+#                   GCS bucket. Idempotent — safe to re-run.
+#   --set-secrets   Prompt for API keys and push them to Secret Manager.
+#   --skip-build    Reuse the existing image (skip build + push).
+#   --destroy       Delete the Cloud Run service (prompts for confirmation).
+#                   Does NOT delete the Artifact Registry repo, Cloud SQL
+#                   instance, GCS bucket, or Cloud Tasks queue — those hold
+#                   state/data and need a deliberate, separate teardown.
+#
+# Environment variables (all have defaults — override as needed):
+#   GCP_PROJECT_ID           GCP project ID. No default — required.
+#   GCP_REGION                Default: us-central1
+#   APP_NAME                  Default: fluency-checker-external
+#   IMAGE_TAG                 Full image tag to deploy. Defaults to
+#                              registry:git-sha.
+#
+# Prerequisites:
+#   gcloud CLI    https://cloud.google.com/sdk/docs/install
+#   docker        https://docs.docker.com/get-docker/
+#   pnpm          https://pnpm.io/installation
+
+set -euo pipefail
+
+# ─── Paths ────────────────────────────────────────────────────────────────────
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+
+# ─── Colour helpers ───────────────────────────────────────────────────────────
+RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; CYAN='\033[0;36m'; NC='\033[0m'
+info()    { echo -e "${CYAN}[deploy/gcp]${NC} $*"; }
+success() { echo -e "${GREEN}[deploy/gcp]${NC} $*"; }
+warn()    { echo -e "${YELLOW}[deploy/gcp]${NC} $*"; }
+error()   { echo -e "${RED}[deploy/gcp] ERROR:${NC} $*" >&2; exit 1; }
+
+# ─── Flags ────────────────────────────────────────────────────────────────────
+DO_INIT=false
+DO_SET_SECRETS=false
+DO_DESTROY=false
+SKIP_BUILD=false
+
+for arg in "$@"; do
+  case "$arg" in
+    --init)         DO_INIT=true ;;
+    --set-secrets)  DO_SET_SECRETS=true ;;
+    --destroy)      DO_DESTROY=true ;;
+    --skip-build)   SKIP_BUILD=true ;;
+    *) error "Unknown flag: $arg" ;;
+  esac
+done
+
+# ─── Config ───────────────────────────────────────────────────────────────────
+GCP_PROJECT_ID="${GCP_PROJECT_ID:-}"
+[[ -n "$GCP_PROJECT_ID" ]] || error "GCP_PROJECT_ID is not set."
+
+GCP_REGION="${GCP_REGION:-us-central1}"
+APP_NAME="${APP_NAME:-fluency-checker-external}"
+
+AR_REPO="$APP_NAME"
+AR_REGISTRY="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPO}"
+CLOUD_TASKS_QUEUE="${APP_NAME}-assess"
+GCS_BUCKET="${GCP_PROJECT_ID}-${APP_NAME}-recordings"
+RUNTIME_SA="${APP_NAME}-runtime@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+TASKS_SA="${APP_NAME}-tasks@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+
+# ─── Prerequisites ────────────────────────────────────────────────────────────
+check_cmd() { command -v "$1" &>/dev/null || error "'$1' not installed. See: $2"; }
+check_cmd gcloud "https://cloud.google.com/sdk/docs/install"
+check_cmd docker "https://docs.docker.com/get-docker/"
+check_cmd pnpm   "https://pnpm.io/installation"
+
+info "Verifying GCP credentials…"
+gcloud auth print-access-token &>/dev/null || \
+  error "GCP credentials not configured. Run: gcloud auth login"
+
+gcloud config set project "$GCP_PROJECT_ID" &>/dev/null
+
+# ─── One-time setup ───────────────────────────────────────────────────────────
+if $DO_INIT; then
+  info "Enabling required APIs…"
+  gcloud services enable \
+    run.googleapis.com \
+    artifactregistry.googleapis.com \
+    secretmanager.googleapis.com \
+    cloudtasks.googleapis.com \
+    storage.googleapis.com \
+    sqladmin.googleapis.com \
+    iam.googleapis.com
+
+  info "Creating Artifact Registry repo (${AR_REPO})…"
+  gcloud artifacts repositories create "$AR_REPO" \
+    --repository-format=docker \
+    --location="$GCP_REGION" \
+    --description="fluency-checker-api external API images" \
+    2>/dev/null || warn "Artifact Registry repo already exists — skipping."
+
+  info "Creating Cloud Tasks queue (${CLOUD_TASKS_QUEUE})…"
+  gcloud tasks queues create "$CLOUD_TASKS_QUEUE" \
+    --location="$GCP_REGION" \
+    2>/dev/null || warn "Cloud Tasks queue already exists — skipping."
+
+  info "Creating GCS bucket (${GCS_BUCKET})…"
+  gcloud storage buckets create "gs://${GCS_BUCKET}" \
+    --location="$GCP_REGION" \
+    2>/dev/null || warn "GCS bucket already exists — skipping."
+
+  info "Setting a 2-day lifecycle rule on the bucket (temporary recordings only)…"
+  cat > /tmp/gcs-lifecycle.json <<'JSON'
+{"rule": [{"action": {"type": "Delete"}, "condition": {"age": 2}}]}
+JSON
+  gcloud storage buckets update "gs://${GCS_BUCKET}" \
+    --lifecycle-file=/tmp/gcs-lifecycle.json
+  rm -f /tmp/gcs-lifecycle.json
+
+  info "Creating runtime service account (${RUNTIME_SA})…"
+  gcloud iam service-accounts create "${APP_NAME}-runtime" \
+    --display-name="fluency-checker external API runtime" \
+    2>/dev/null || warn "Runtime service account already exists — skipping."
+
+  info "Creating Cloud Tasks service account (${TASKS_SA})…"
+  gcloud iam service-accounts create "${APP_NAME}-tasks" \
+    --display-name="fluency-checker external API Cloud Tasks invoker" \
+    2>/dev/null || warn "Cloud Tasks service account already exists — skipping."
+
+  info "Granting the runtime SA least-privilege access…"
+  gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
+    --member="serviceAccount:${RUNTIME_SA}" \
+    --role="roles/secretmanager.secretAccessor" --condition=None &>/dev/null
+  gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
+    --member="serviceAccount:${RUNTIME_SA}" \
+    --role="roles/storage.objectAdmin" --condition=None &>/dev/null
+  gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
+    --member="serviceAccount:${RUNTIME_SA}" \
+    --role="roles/cloudtasks.enqueuer" --condition=None &>/dev/null
+  gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
+    --member="serviceAccount:${RUNTIME_SA}" \
+    --role="roles/iam.serviceAccountTokenCreator" --condition=None &>/dev/null
+  gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" \
+    --member="serviceAccount:${RUNTIME_SA}" \
+    --role="roles/iam.serviceAccountTokenCreator" &>/dev/null
+
+  info "Granting Cloud Tasks SA permission to invoke the Cloud Run service…"
+  warn "Skipped — the Cloud Run service doesn't exist yet on first --init." \
+       "Re-run this block (or grant roles/run.invoker manually) after the first deploy."
+
+  # TODO (Track B, once Cloud SQL exists): create the Cloud SQL instance here,
+  # or document that it's provisioned separately — see the GCP deployment
+  # plan's "Cloud SQL provisioning + connectivity model" item. This script
+  # doesn't create it, since the connectivity model (Auth Proxy vs VPC
+  # connector) is a real decision, not a default to bake in silently.
+
+  success "One-time setup done."
+fi
+
+# ─── Set secrets ──────────────────────────────────────────────────────────────
+# Required env vars: OPENROUTER_API_KEY, EXTERNAL_JWT_SECRET_CURRENT
+# Run once before the first deploy, then again whenever you rotate keys.
+if $DO_SET_SECRETS; then
+  info "Pushing secrets to Secret Manager…"
+
+  [[ -n "${OPENROUTER_API_KEY:-}"          ]] || error "OPENROUTER_API_KEY is not set in the local environment."
+  [[ -n "${EXTERNAL_JWT_SECRET_CURRENT:-}" ]] || error "EXTERNAL_JWT_SECRET_CURRENT is not set in the local environment."
+
+  set_secret() {
+    local secret_name="${APP_NAME}-${1}"
+    local value="$2"
+
+    if gcloud secrets describe "$secret_name" &>/dev/null; then
+      echo -n "$value" | gcloud secrets versions add "$secret_name" --data-file=- &>/dev/null
+      success "  Updated: ${secret_name}"
+    else
+      echo -n "$value" | gcloud secrets create "$secret_name" --data-file=- &>/dev/null
+      success "  Created: ${secret_name}"
+    fi
+  }
+
+  set_secret "openrouter-key"             "$OPENROUTER_API_KEY"
+  set_secret "external-jwt-secret-current" "$EXTERNAL_JWT_SECRET_CURRENT"
+  [[ -n "${EXTERNAL_JWT_SECRET_NEXT:-}" ]] && set_secret "external-jwt-secret-next" "$EXTERNAL_JWT_SECRET_NEXT"
+
+  success "Secrets pushed."
+  $DO_DESTROY || $SKIP_BUILD || exit 0
+fi
+
+# ─── Destroy ──────────────────────────────────────────────────────────────────
+if $DO_DESTROY; then
+  warn "This will delete the Cloud Run service '${APP_NAME}' (region: ${GCP_REGION})."
+  warn "The Artifact Registry repo, Cloud SQL instance, GCS bucket, and Cloud Tasks"
+  warn "queue are NOT deleted — they hold state/data and need a deliberate teardown."
+  read -r -p "Type 'destroy' to confirm: " confirm
+  [[ "$confirm" == "destroy" ]] || error "Aborted."
+  gcloud run services delete "$APP_NAME" --region="$GCP_REGION" --quiet
+  success "Cloud Run service deleted."
+  exit 0
+fi
+
+# ─── Build and push the backend-only image ───────────────────────────────────
+GIT_SHA=$(git -C "$ROOT_DIR" rev-parse --short HEAD)
+IMAGE_TAG="${IMAGE_TAG:-${AR_REGISTRY}/${APP_NAME}:${GIT_SHA}}"
+LATEST_TAG="${AR_REGISTRY}/${APP_NAME}:latest"
+
+if ! $SKIP_BUILD; then
+  info "Type-checking…"
+  (cd "$ROOT_DIR" && pnpm install --frozen-lockfile && pnpm tsc --noEmit)
+
+  info "Authenticating Docker to Artifact Registry…"
+  gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+
+  info "Building backend-only image (runner-backend target): ${IMAGE_TAG}"
+  docker build \
+    --platform linux/amd64 \
+    --target runner-backend \
+    --tag "$IMAGE_TAG" \
+    --tag "$LATEST_TAG" \
+    "$ROOT_DIR"
+
+  info "Pushing image to Artifact Registry…"
+  docker push "$IMAGE_TAG"
+  docker push "$LATEST_TAG"
+  success "Image pushed: ${IMAGE_TAG}"
+else
+  warn "Skipping Docker build/push (--skip-build). Using: ${IMAGE_TAG}"
+fi
+
+# ─── Deploy to Cloud Run ──────────────────────────────────────────────────────
+# --allow-unauthenticated: English Coordinator authenticates via our own
+# requireServiceToken JWT middleware on /api/v1/external/*, not Cloud Run's
+# native IAM invoker check — that check is all-or-nothing per service, and
+# would also block the public /api/v1/external/health endpoint.
+#
+# --timeout / --concurrency / --cpu / --memory: starting points, not
+# verified against real worst-case ffmpeg+dual-LLM-call runtime yet — see
+# the GCP deployment plan's "Cloud Run request timeout/concurrency sizing"
+# item (Track B). Do not treat these as final before that's done.
+info "Deploying to Cloud Run (service: ${APP_NAME})…"
+gcloud run deploy "$APP_NAME" \
+  --image="$IMAGE_TAG" \
+  --region="$GCP_REGION" \
+  --platform=managed \
+  --allow-unauthenticated \
+  --service-account="$RUNTIME_SA" \
+  --min-instances=1 \
+  --cpu-boost \
+  --cpu=2 \
+  --memory=2Gi \
+  --concurrency=10 \
+  --timeout=600 \
+  --set-env-vars="CLOUD_PROVIDER=gcp,GCS_BUCKET=${GCS_BUCKET},GCS_PROJECT_ID=${GCP_PROJECT_ID},CLOUD_TASKS_QUEUE=${CLOUD_TASKS_QUEUE},CLOUD_TASKS_PROJECT_ID=${GCP_PROJECT_ID},CLOUD_TASKS_LOCATION=${GCP_REGION},CLOUD_TASKS_SERVICE_ACCOUNT_EMAIL=${TASKS_SA}" \
+  --set-secrets="OPENROUTER_API_KEY=${APP_NAME}-openrouter-key:latest,EXTERNAL_JWT_SECRET_CURRENT=${APP_NAME}-external-jwt-secret-current:latest" \
+  --quiet
+
+SERVICE_URL=$(gcloud run services describe "$APP_NAME" --region="$GCP_REGION" --format='value(status.url)')
+
+# CLOUD_TASKS_INTERNAL_BASE_URL needs the service's own URL, only known after
+# the first deploy — set it in a quick follow-up update rather than a second
+# full deploy.
+info "Setting CLOUD_TASKS_INTERNAL_BASE_URL to the deployed service URL…"
+gcloud run services update "$APP_NAME" \
+  --region="$GCP_REGION" \
+  --update-env-vars="CLOUD_TASKS_INTERNAL_BASE_URL=${SERVICE_URL}" \
+  --quiet
+
+info "Granting the Cloud Tasks SA permission to invoke this service…"
+gcloud run services add-iam-policy-binding "$APP_NAME" \
+  --region="$GCP_REGION" \
+  --member="serviceAccount:${TASKS_SA}" \
+  --role="roles/run.invoker" \
+  --quiet
+
+# ─── Done ────────────────────────────────────────────────────────────────────
+success "Deployment complete!"
+echo ""
+echo -e "  ${GREEN}Service URL:${NC}    ${SERVICE_URL}"
+echo -e "  ${GREEN}Image:${NC}          ${IMAGE_TAG}"
+echo -e "  ${GREEN}Logs:${NC}           gcloud run services logs read ${APP_NAME} --region=${GCP_REGION}"
+echo -e "  ${GREEN}Rotate secrets:${NC} ./infra/gcp/deploy.sh --set-secrets"
+echo ""
+warn "NOTE: EXTERNAL_DATABASE_URL and TLS (Cloud SQL connectivity) are not"
+warn "wired up here — Cloud SQL provisioning is a separate, pending decision"
+warn "(see the GCP deployment plan's Track B). The service will fail to boot"
+warn "against a real deployment until that's added."
