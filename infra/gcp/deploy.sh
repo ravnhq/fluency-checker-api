@@ -154,15 +154,14 @@ if $DO_INIT; then
   info "Creating GCS bucket (${GCS_BUCKET})…"
   # --uniform-bucket-level-access: IAM-only access control, no legacy
   # per-object ACLs to accidentally misconfigure.
-  # --pap=enforced (public access prevention): this bucket holds recordings —
+  # --pap (public access prevention, a bare boolean flag — --pap=enforced
+  # errors, since this flag takes no value): this bucket holds recordings —
   # candidate/employee data — never publicly readable, even by mistake.
-  # (this gcloud version only accepts the short --pap flag with a value;
-  # the long --public-access-prevention form ignores an explicit argument.)
   create_if_missing "GCS bucket" \
     gcloud storage buckets create "gs://${GCS_BUCKET}" \
       --location="$GCP_REGION" \
       --uniform-bucket-level-access \
-      --pap=enforced
+      --pap
 
   info "Setting a 2-day lifecycle rule on the bucket (temporary recordings only)…"
   cat > /tmp/gcs-lifecycle.json <<'JSON'
