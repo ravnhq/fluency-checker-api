@@ -33,6 +33,7 @@
     "@aws-sdk/lib-storage": "3.1022.0",
     "@aws-sdk/s3-request-presigner": "^3.1015.0",
     "@fontsource-variable/geist": "5.2.8",
+    "@google-cloud/cloud-sql-connector": "^1.11.2",
     "@google-cloud/storage": "^7.21.0",
     "@google-cloud/tasks": "^6.2.3",
     "@hono/node-server": "1.19.13",
