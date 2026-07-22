@@ -3,11 +3,12 @@
 #
 # Runs inside the container on every startup.
 #
-# Set CLOUD_PROVIDER=local|aws|railway (defaults to local).
+# Set CLOUD_PROVIDER=local|aws|railway|gcp (defaults to local).
 
 set -euo pipefail
 
 CLOUD="${CLOUD_PROVIDER:-local}"
+MIGRATE_CMD="pnpm db:migrate"
 
 # ─── local mode ───────────────────────────────────────────────────────────────
 if [[ "$CLOUD" == "local" ]]; then
@@ -27,15 +28,26 @@ elif [[ "$CLOUD" == "railway" ]]; then
   [[ -n "${OPENROUTER_API_KEY:-}"  ]] || { echo "[entrypoint] ERROR: OPENROUTER_API_KEY not set in Railway variables." >&2; exit 1; }
   echo "[entrypoint] Running on Railway."
 
+# ─── GCP mode — backend-only external API on Cloud Run, Secret Manager
+# injects secrets. This deployment has no interactive DATABASE_URL/schema at
+# all — only the lean external schema/DB, so it migrates and connects via
+# EXTERNAL_DATABASE_URL instead. ─────────────────────────────────────────────
+elif [[ "$CLOUD" == "gcp" ]]; then
+  [[ -n "${EXTERNAL_DATABASE_URL:-}"       ]] || { echo "[entrypoint] ERROR: EXTERNAL_DATABASE_URL not set." >&2; exit 1; }
+  [[ -n "${OPENROUTER_API_KEY:-}"          ]] || { echo "[entrypoint] ERROR: OPENROUTER_API_KEY not injected by Secret Manager." >&2; exit 1; }
+  [[ -n "${EXTERNAL_JWT_SECRET_CURRENT:-}" ]] || { echo "[entrypoint] ERROR: EXTERNAL_JWT_SECRET_CURRENT not injected by Secret Manager." >&2; exit 1; }
+  echo "[entrypoint] Running on GCP Cloud Run (external API only)."
+  MIGRATE_CMD="pnpm db:migrate:external"
+
 else
-  echo "[entrypoint] ERROR: Unknown CLOUD_PROVIDER='$CLOUD'. Must be 'local', 'aws', or 'railway'." >&2
+  echo "[entrypoint] ERROR: Unknown CLOUD_PROVIDER='$CLOUD'. Must be 'local', 'aws', 'railway', or 'gcp'." >&2
   exit 1
 fi
 
 # ─── Database migrations ──────────────────────────────────────────────────────
 
 echo "[entrypoint] Running database migrations…"
-pnpm db:migrate
+$MIGRATE_CMD
 
 # ─── Start server ─────────────────────────────────────────────────────────────
 
