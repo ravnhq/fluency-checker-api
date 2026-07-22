@@ -34,11 +34,19 @@
 #                   state/data and need a deliberate, separate teardown.
 #
 # Environment variables (all have defaults — override as needed):
-#   GCP_PROJECT_ID           GCP project ID. No default — required.
-#   GCP_REGION                Default: us-central1
-#   APP_NAME                  Default: fluency-checker-external
-#   IMAGE_TAG                 Full image tag to deploy. Defaults to
-#                              registry:git-sha.
+#   GCP_PROJECT_ID                      GCP project ID. No default — required.
+#   GCP_REGION                          Default: us-central1
+#   APP_NAME                            Default: fluency-checker-external
+#   IMAGE_TAG                           Full image tag to deploy. Defaults to
+#                                        registry:git-sha.
+#   CLOUD_SQL_INSTANCE_CONNECTION_NAME  "project:region:instance" for an
+#                                        already-provisioned Cloud SQL
+#                                        instance. No default — required to
+#                                        deploy (not created by this script;
+#                                        see the GCP deployment plan's Cloud
+#                                        SQL provisioning item).
+#   EXTERNAL_DB_NAME                    Default: fluency_external
+#   EXTERNAL_DB_USER                    Default: postgres
 #
 # Prerequisites:
 #   gcloud CLI    https://cloud.google.com/sdk/docs/install
@@ -119,6 +127,12 @@ GCP_PROJECT_ID="${GCP_PROJECT_ID:-}"
 
 GCP_REGION="${GCP_REGION:-us-central1}"
 APP_NAME="${APP_NAME:-fluency-checker-external}"
+# Not created by this script — see the GCP deployment plan's Cloud SQL
+# provisioning item. Only required once we reach the actual deploy step
+# below, not for --init/--set-secrets, so it isn't validated here.
+CLOUD_SQL_INSTANCE_CONNECTION_NAME="${CLOUD_SQL_INSTANCE_CONNECTION_NAME:-}"
+EXTERNAL_DB_NAME="${EXTERNAL_DB_NAME:-fluency_external}"
+EXTERNAL_DB_USER="${EXTERNAL_DB_USER:-postgres}"
 
 AR_REPO="$APP_NAME"
 AR_REGISTRY="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPO}"
@@ -226,16 +240,36 @@ JSON
     gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" \
       --member="serviceAccount:${RUNTIME_SA}" \
       --role="roles/iam.serviceAccountTokenCreator"
+  # cloudsql.client can't be scoped to a single instance the way the bucket/
+  # queue bindings above are — gcloud has no per-instance IAM binding command
+  # for Cloud SQL, only project-level. It's still a comparatively low-risk
+  # role (lets the holder connect to any Cloud SQL instance in the project
+  # via the connector, not manage/delete instances), and this project only
+  # ever runs the one instance this app owns.
+  retry_iam "grant runtime SA cloudsql.client" \
+    gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
+      --member="serviceAccount:${RUNTIME_SA}" \
+      --role="roles/cloudsql.client" --condition=None
 
   info "Granting Cloud Tasks SA permission to invoke the Cloud Run service…"
   warn "Skipped — the Cloud Run service doesn't exist yet on first --init." \
        "Re-run this block (or grant roles/run.invoker manually) after the first deploy."
 
-  # TODO (Track B, once Cloud SQL exists): create the Cloud SQL instance here,
-  # or document that it's provisioned separately — see the GCP deployment
-  # plan's "Cloud SQL provisioning + connectivity model" item. This script
-  # doesn't create it, since the connectivity model (Auth Proxy vs VPC
-  # connector) is a real decision, not a default to bake in silently.
+  # Cloud SQL instance itself is NOT created here — it's provisioned
+  # separately (a real connectivity-model decision, not a default to bake in
+  # silently). But once CLOUD_SQL_INSTANCE_CONNECTION_NAME points at an
+  # existing instance, creating the app's own database inside it is a safe,
+  # idempotent, low-stakes step, same as the bucket/queue above.
+  if [[ -n "$CLOUD_SQL_INSTANCE_CONNECTION_NAME" ]]; then
+    SQL_INSTANCE_ID="${CLOUD_SQL_INSTANCE_CONNECTION_NAME##*:}"
+    info "Creating database (${EXTERNAL_DB_NAME}) on Cloud SQL instance (${SQL_INSTANCE_ID})…"
+    create_if_missing "Cloud SQL database" \
+      gcloud sql databases create "$EXTERNAL_DB_NAME" \
+        --instance="$SQL_INSTANCE_ID"
+  else
+    warn "CLOUD_SQL_INSTANCE_CONNECTION_NAME not set — skipping database creation." \
+         "Set it and re-run --init once the instance exists."
+  fi
 
   success "One-time setup done."
   warn "Next: push secrets with --set-secrets, then run again with no flags to build and deploy."
@@ -243,13 +277,14 @@ JSON
 fi
 
 # ─── Set secrets ──────────────────────────────────────────────────────────────
-# Required env vars: OPENROUTER_API_KEY, EXTERNAL_JWT_SECRET_CURRENT
+# Required env vars: OPENROUTER_API_KEY, EXTERNAL_JWT_SECRET_CURRENT, EXTERNAL_DB_PASSWORD
 # Run once before the first deploy, then again whenever you rotate keys.
 if $DO_SET_SECRETS; then
   info "Pushing secrets to Secret Manager…"
 
   [[ -n "${OPENROUTER_API_KEY:-}"          ]] || error "OPENROUTER_API_KEY is not set in the local environment."
   [[ -n "${EXTERNAL_JWT_SECRET_CURRENT:-}" ]] || error "EXTERNAL_JWT_SECRET_CURRENT is not set in the local environment."
+  [[ -n "${EXTERNAL_DB_PASSWORD:-}"        ]] || error "EXTERNAL_DB_PASSWORD is not set in the local environment."
 
   set_secret() {
     local secret_name="${APP_NAME}-${1}"
@@ -274,6 +309,7 @@ if $DO_SET_SECRETS; then
   set_secret "openrouter-key"             "$OPENROUTER_API_KEY"
   set_secret "external-jwt-secret-current" "$EXTERNAL_JWT_SECRET_CURRENT"
   [[ -n "${EXTERNAL_JWT_SECRET_NEXT:-}" ]] && set_secret "external-jwt-secret-next" "$EXTERNAL_JWT_SECRET_NEXT"
+  set_secret "db-password" "$EXTERNAL_DB_PASSWORD"
 
   success "Secrets pushed."
   $DO_DESTROY || $SKIP_BUILD || exit 0
@@ -290,6 +326,8 @@ if $DO_DESTROY; then
   success "Cloud Run service deleted."
   exit 0
 fi
+
+[[ -n "$CLOUD_SQL_INSTANCE_CONNECTION_NAME" ]] || error "CLOUD_SQL_INSTANCE_CONNECTION_NAME is not set — required to deploy."
 
 # ─── Build and push the backend-only image ───────────────────────────────────
 GIT_SHA=$(git -C "$ROOT_DIR" rev-parse --short HEAD)
@@ -342,8 +380,8 @@ gcloud run deploy "$APP_NAME" \
   --memory=2Gi \
   --concurrency=10 \
   --timeout=600 \
-  --set-env-vars="CLOUD_PROVIDER=gcp,GCS_BUCKET=${GCS_BUCKET},GCS_PROJECT_ID=${GCP_PROJECT_ID},CLOUD_TASKS_QUEUE=${CLOUD_TASKS_QUEUE},CLOUD_TASKS_PROJECT_ID=${GCP_PROJECT_ID},CLOUD_TASKS_LOCATION=${GCP_REGION},CLOUD_TASKS_SERVICE_ACCOUNT_EMAIL=${TASKS_SA}" \
-  --set-secrets="OPENROUTER_API_KEY=${APP_NAME}-openrouter-key:latest,EXTERNAL_JWT_SECRET_CURRENT=${APP_NAME}-external-jwt-secret-current:latest" \
+  --set-env-vars="CLOUD_PROVIDER=gcp,GCS_BUCKET=${GCS_BUCKET},GCS_PROJECT_ID=${GCP_PROJECT_ID},CLOUD_TASKS_QUEUE=${CLOUD_TASKS_QUEUE},CLOUD_TASKS_PROJECT_ID=${GCP_PROJECT_ID},CLOUD_TASKS_LOCATION=${GCP_REGION},CLOUD_TASKS_SERVICE_ACCOUNT_EMAIL=${TASKS_SA},CLOUD_SQL_INSTANCE_CONNECTION_NAME=${CLOUD_SQL_INSTANCE_CONNECTION_NAME},EXTERNAL_DB_NAME=${EXTERNAL_DB_NAME},EXTERNAL_DB_USER=${EXTERNAL_DB_USER}" \
+  --set-secrets="OPENROUTER_API_KEY=${APP_NAME}-openrouter-key:latest,EXTERNAL_JWT_SECRET_CURRENT=${APP_NAME}-external-jwt-secret-current:latest,EXTERNAL_DB_PASSWORD=${APP_NAME}-db-password:latest" \
   --quiet
 
 SERVICE_URL=$(gcloud run services describe "$APP_NAME" --region="$GCP_REGION" --format='value(status.url)')
@@ -372,7 +410,5 @@ echo -e "  ${GREEN}Image:${NC}          ${IMAGE_TAG}"
 echo -e "  ${GREEN}Logs:${NC}           gcloud run services logs read ${APP_NAME} --region=${GCP_REGION}"
 echo -e "  ${GREEN}Rotate secrets:${NC} ./infra/gcp/deploy.sh --set-secrets"
 echo ""
-warn "NOTE: EXTERNAL_DATABASE_URL and TLS (Cloud SQL connectivity) are not"
-warn "wired up here — Cloud SQL provisioning is a separate, pending decision"
-warn "(see the GCP deployment plan's Track B). The service will fail to boot"
-warn "against a real deployment until that's added."
+info "Cloud SQL connectivity: connected via the Cloud SQL connector"
+info "(instance: ${CLOUD_SQL_INSTANCE_CONNECTION_NAME}, db: ${EXTERNAL_DB_NAME})."
