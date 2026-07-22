@@ -231,6 +231,14 @@ JSON
       --location="$GCP_REGION" \
       --member="serviceAccount:${RUNTIME_SA}" \
       --role="roles/cloudtasks.enqueuer"
+  # Creating a task with an OIDC token attached (the runtime SA does this,
+  # binding the Cloud Tasks SA's identity to the task so Cloud Run's
+  # requireCloudTasksAuth can verify it) requires "acting as" that service
+  # account — scoped to just the Cloud Tasks SA resource, not the project.
+  retry_iam "grant runtime SA serviceAccountUser on the Cloud Tasks SA" \
+    gcloud iam service-accounts add-iam-policy-binding "$TASKS_SA" \
+      --member="serviceAccount:${RUNTIME_SA}" \
+      --role="roles/iam.serviceAccountUser"
   # Self-grant only (not a project-wide grant) — lets the runtime SA mint
   # short-lived signed URLs for its own identity via signBlob (needed since
   # Cloud Run has no private key to sign with directly). A project-level
