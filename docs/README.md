@@ -12,6 +12,7 @@ Fluency Checker API is the automated English fluency assessment service behind t
 | [Assessment Pipeline](./assessment-pipeline.md) | End-to-end assessment flow, LLM pipeline, dual-call design |
 | [Database](./database.md) | Schema, ERD, migration history |
 | [API Reference](./api.md) | All endpoints, request/response shapes |
+| [External API (English Coordinator)](./external-api.md) | Server-to-server API for English Coordinator: auth flow, endpoints, sample requests/responses, transcript/recording requirements |
 | [Development Guide](./development.md) | Local setup scripts quick reference |
 | [LLM Configuration](./llm-configuration.md) | Research-backed accuracy recommendations and improvement roadmap |
 
