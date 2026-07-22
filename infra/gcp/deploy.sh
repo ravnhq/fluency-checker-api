@@ -238,6 +238,8 @@ JSON
   # connector) is a real decision, not a default to bake in silently.
 
   success "One-time setup done."
+  warn "Next: push secrets with --set-secrets, then run again with no flags to build and deploy."
+  exit 0
 fi
 
 # ─── Set secrets ──────────────────────────────────────────────────────────────
