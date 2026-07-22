@@ -76,6 +76,25 @@ create_if_missing() {
   error "Failed to create ${description}:"$'\n'"$output"
 }
 
+# Runs an IAM-binding command with retries — a just-created service account
+# can take several seconds to propagate before other IAM calls recognize it
+# as a valid member, so the first attempt right after `create_if_missing`
+# creates a fresh SA can fail transiently. Retries with a short backoff and
+# only errors out (loudly, with the real message) once attempts are exhausted.
+retry_iam() {
+  local description="$1"; shift
+  local attempt output
+  for attempt in 1 2 3 4 5; do
+    if output=$("$@" 2>&1); then
+      return 0
+    fi
+    if (( attempt < 5 )); then
+      sleep 5
+    fi
+  done
+  error "Failed to ${description} after 5 attempts:"$'\n'"$output"
+}
+
 # ─── Flags ────────────────────────────────────────────────────────────────────
 DO_INIT=false
 DO_SET_SECRETS=false
@@ -187,21 +206,24 @@ JSON
   # to touch this app's own bucket, queue, and secrets, nothing else in the
   # project. (secretmanager.secretAccessor is granted per-secret, inside
   # set_secret() below, since the secrets don't exist yet at --init time.)
-  gcloud storage buckets add-iam-policy-binding "gs://${GCS_BUCKET}" \
-    --member="serviceAccount:${RUNTIME_SA}" \
-    --role="roles/storage.objectAdmin" &>/dev/null
-  gcloud tasks queues add-iam-policy-binding "$CLOUD_TASKS_QUEUE" \
-    --location="$GCP_REGION" \
-    --member="serviceAccount:${RUNTIME_SA}" \
-    --role="roles/cloudtasks.enqueuer" &>/dev/null
+  retry_iam "grant runtime SA storage.objectAdmin on the bucket" \
+    gcloud storage buckets add-iam-policy-binding "gs://${GCS_BUCKET}" \
+      --member="serviceAccount:${RUNTIME_SA}" \
+      --role="roles/storage.objectAdmin"
+  retry_iam "grant runtime SA cloudtasks.enqueuer on the queue" \
+    gcloud tasks queues add-iam-policy-binding "$CLOUD_TASKS_QUEUE" \
+      --location="$GCP_REGION" \
+      --member="serviceAccount:${RUNTIME_SA}" \
+      --role="roles/cloudtasks.enqueuer"
   # Self-grant only (not a project-wide grant) — lets the runtime SA mint
   # short-lived signed URLs for its own identity via signBlob (needed since
   # Cloud Run has no private key to sign with directly). A project-level
   # serviceAccountTokenCreator grant would let it impersonate ANY service
   # account in the project — a privilege-escalation path this app never needs.
-  gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" \
-    --member="serviceAccount:${RUNTIME_SA}" \
-    --role="roles/iam.serviceAccountTokenCreator" &>/dev/null
+  retry_iam "grant runtime SA a serviceAccountTokenCreator self-grant" \
+    gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" \
+      --member="serviceAccount:${RUNTIME_SA}" \
+      --role="roles/iam.serviceAccountTokenCreator"
 
   info "Granting Cloud Tasks SA permission to invoke the Cloud Run service…"
   warn "Skipped — the Cloud Run service doesn't exist yet on first --init." \
@@ -239,9 +261,10 @@ if $DO_SET_SECRETS; then
 
     # Scoped to this specific secret, not the whole project — the runtime SA
     # only ever needs to read the handful of secrets this app owns.
-    gcloud secrets add-iam-policy-binding "$secret_name" \
-      --member="serviceAccount:${RUNTIME_SA}" \
-      --role="roles/secretmanager.secretAccessor" &>/dev/null
+    retry_iam "grant runtime SA secretAccessor on ${secret_name}" \
+      gcloud secrets add-iam-policy-binding "$secret_name" \
+        --member="serviceAccount:${RUNTIME_SA}" \
+        --role="roles/secretmanager.secretAccessor"
   }
 
   set_secret "openrouter-key"             "$OPENROUTER_API_KEY"
