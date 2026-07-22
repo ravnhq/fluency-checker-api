@@ -277,14 +277,12 @@ JSON
 fi
 
 # ─── Set secrets ──────────────────────────────────────────────────────────────
-# Required env vars: OPENROUTER_API_KEY, EXTERNAL_JWT_SECRET_CURRENT, EXTERNAL_DB_PASSWORD
-# Run once before the first deploy, then again whenever you rotate keys.
+# Pushes whichever of OPENROUTER_API_KEY / EXTERNAL_JWT_SECRET_CURRENT /
+# EXTERNAL_JWT_SECRET_NEXT / EXTERNAL_DB_PASSWORD are set in the local
+# environment — not all-or-nothing, so adding or rotating one secret later
+# doesn't require re-supplying ones that are already pushed.
 if $DO_SET_SECRETS; then
   info "Pushing secrets to Secret Manager…"
-
-  [[ -n "${OPENROUTER_API_KEY:-}"          ]] || error "OPENROUTER_API_KEY is not set in the local environment."
-  [[ -n "${EXTERNAL_JWT_SECRET_CURRENT:-}" ]] || error "EXTERNAL_JWT_SECRET_CURRENT is not set in the local environment."
-  [[ -n "${EXTERNAL_DB_PASSWORD:-}"        ]] || error "EXTERNAL_DB_PASSWORD is not set in the local environment."
 
   set_secret() {
     local secret_name="${APP_NAME}-${1}"
@@ -306,10 +304,13 @@ if $DO_SET_SECRETS; then
         --role="roles/secretmanager.secretAccessor"
   }
 
-  set_secret "openrouter-key"             "$OPENROUTER_API_KEY"
-  set_secret "external-jwt-secret-current" "$EXTERNAL_JWT_SECRET_CURRENT"
-  [[ -n "${EXTERNAL_JWT_SECRET_NEXT:-}" ]] && set_secret "external-jwt-secret-next" "$EXTERNAL_JWT_SECRET_NEXT"
-  set_secret "db-password" "$EXTERNAL_DB_PASSWORD"
+  pushed_any=false
+  [[ -n "${OPENROUTER_API_KEY:-}"          ]] && { set_secret "openrouter-key"              "$OPENROUTER_API_KEY";          pushed_any=true; }
+  [[ -n "${EXTERNAL_JWT_SECRET_CURRENT:-}" ]] && { set_secret "external-jwt-secret-current"  "$EXTERNAL_JWT_SECRET_CURRENT"; pushed_any=true; }
+  [[ -n "${EXTERNAL_JWT_SECRET_NEXT:-}"    ]] && { set_secret "external-jwt-secret-next"     "$EXTERNAL_JWT_SECRET_NEXT";    pushed_any=true; }
+  [[ -n "${EXTERNAL_DB_PASSWORD:-}"        ]] && { set_secret "db-password"                  "$EXTERNAL_DB_PASSWORD";        pushed_any=true; }
+
+  $pushed_any || error "No secret env vars set. Set at least one of OPENROUTER_API_KEY, EXTERNAL_JWT_SECRET_CURRENT, EXTERNAL_JWT_SECRET_NEXT, EXTERNAL_DB_PASSWORD."
 
   success "Secrets pushed."
   $DO_DESTROY || $SKIP_BUILD || exit 0
