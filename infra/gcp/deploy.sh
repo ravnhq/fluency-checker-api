@@ -58,6 +58,24 @@ success() { echo -e "${GREEN}[deploy/gcp]${NC} $*"; }
 warn()    { echo -e "${YELLOW}[deploy/gcp]${NC} $*"; }
 error()   { echo -e "${RED}[deploy/gcp] ERROR:${NC} $*" >&2; exit 1; }
 
+# Runs a `gcloud ... create` command, treating "already exists" as success
+# (idempotent re-runs) but surfacing any other failure loudly instead of
+# silently swallowing it — a plain `2>/dev/null || warn "already exists"`
+# masks real errors (wrong length, bad name, quota, auth) as if the resource
+# were already there.
+create_if_missing() {
+  local description="$1"; shift
+  local output
+  if output=$("$@" 2>&1); then
+    return 0
+  fi
+  if grep -qi "already exists" <<<"$output"; then
+    warn "${description} already exists — skipping."
+    return 0
+  fi
+  error "Failed to create ${description}:"$'\n'"$output"
+}
+
 # ─── Flags ────────────────────────────────────────────────────────────────────
 DO_INIT=false
 DO_SET_SECRETS=false
@@ -84,9 +102,18 @@ APP_NAME="${APP_NAME:-fluency-checker-external}"
 AR_REPO="$APP_NAME"
 AR_REGISTRY="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPO}"
 CLOUD_TASKS_QUEUE="${APP_NAME}-assess"
-GCS_BUCKET="${GCP_PROJECT_ID}-${APP_NAME}-recordings"
-RUNTIME_SA="${APP_NAME}-runtime@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
-TASKS_SA="${APP_NAME}-tasks@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+# GCS bucket names are globally unique and capped at 63 chars for a
+# single-label name (no dots) — GCP_PROJECT_ID is already globally unique on
+# its own, so it alone is enough to avoid collisions without also folding in
+# APP_NAME, which would overflow the limit for long project IDs.
+GCS_BUCKET="${GCP_PROJECT_ID}-recordings"
+# Service account IDs (the part before @) are capped at 30 chars — APP_NAME
+# is too long to safely embed here (e.g. "fluency-checker-external-runtime"
+# is 32 chars), so these use their own short, fixed prefix instead.
+RUNTIME_SA_ID="flch-runtime"
+TASKS_SA_ID="flch-tasks"
+RUNTIME_SA="${RUNTIME_SA_ID}@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+TASKS_SA="${TASKS_SA_ID}@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
 
 # ─── Prerequisites ────────────────────────────────────────────────────────────
 check_cmd() { command -v "$1" &>/dev/null || error "'$1' not installed. See: $2"; }
@@ -113,27 +140,27 @@ if $DO_INIT; then
     iam.googleapis.com
 
   info "Creating Artifact Registry repo (${AR_REPO})…"
-  gcloud artifacts repositories create "$AR_REPO" \
-    --repository-format=docker \
-    --location="$GCP_REGION" \
-    --description="fluency-checker-api external API images" \
-    2>/dev/null || warn "Artifact Registry repo already exists — skipping."
+  create_if_missing "Artifact Registry repo" \
+    gcloud artifacts repositories create "$AR_REPO" \
+      --repository-format=docker \
+      --location="$GCP_REGION" \
+      --description="fluency-checker-api external API images"
 
   info "Creating Cloud Tasks queue (${CLOUD_TASKS_QUEUE})…"
-  gcloud tasks queues create "$CLOUD_TASKS_QUEUE" \
-    --location="$GCP_REGION" \
-    2>/dev/null || warn "Cloud Tasks queue already exists — skipping."
+  create_if_missing "Cloud Tasks queue" \
+    gcloud tasks queues create "$CLOUD_TASKS_QUEUE" \
+      --location="$GCP_REGION"
 
   info "Creating GCS bucket (${GCS_BUCKET})…"
   # --uniform-bucket-level-access: IAM-only access control, no legacy
   # per-object ACLs to accidentally misconfigure.
   # --public-access-prevention=enforced: this bucket holds recordings —
   # candidate/employee data — never publicly readable, even by mistake.
-  gcloud storage buckets create "gs://${GCS_BUCKET}" \
-    --location="$GCP_REGION" \
-    --uniform-bucket-level-access \
-    --public-access-prevention=enforced \
-    2>/dev/null || warn "GCS bucket already exists — skipping."
+  create_if_missing "GCS bucket" \
+    gcloud storage buckets create "gs://${GCS_BUCKET}" \
+      --location="$GCP_REGION" \
+      --uniform-bucket-level-access \
+      --public-access-prevention=enforced
 
   info "Setting a 2-day lifecycle rule on the bucket (temporary recordings only)…"
   cat > /tmp/gcs-lifecycle.json <<'JSON'
@@ -144,14 +171,14 @@ JSON
   rm -f /tmp/gcs-lifecycle.json
 
   info "Creating runtime service account (${RUNTIME_SA})…"
-  gcloud iam service-accounts create "${APP_NAME}-runtime" \
-    --display-name="fluency-checker external API runtime" \
-    2>/dev/null || warn "Runtime service account already exists — skipping."
+  create_if_missing "Runtime service account" \
+    gcloud iam service-accounts create "$RUNTIME_SA_ID" \
+      --display-name="fluency-checker external API runtime"
 
   info "Creating Cloud Tasks service account (${TASKS_SA})…"
-  gcloud iam service-accounts create "${APP_NAME}-tasks" \
-    --display-name="fluency-checker external API Cloud Tasks invoker" \
-    2>/dev/null || warn "Cloud Tasks service account already exists — skipping."
+  create_if_missing "Cloud Tasks service account" \
+    gcloud iam service-accounts create "$TASKS_SA_ID" \
+      --display-name="fluency-checker external API Cloud Tasks invoker"
 
   info "Granting the runtime SA least-privilege access…"
   # All bindings below are scoped to the specific bucket/queue/service-account
