@@ -2,21 +2,17 @@ import 'dotenv/config'
 import { Pool } from 'pg'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
-import { resolveSsl } from './ssl'
+import { getExternalPoolConfig, closeExternalConnector } from './external-pool-config'
 
 async function main() {
-  const url = process.env.EXTERNAL_DATABASE_URL!
-
-  const pool = new Pool({
-    connectionString: url,
-    ssl: resolveSsl(url),
-  })
+  const pool = new Pool(await getExternalPoolConfig())
 
   const db = drizzle(pool)
   console.log('[external-migrate] Running database migrations…')
   await migrate(db, { migrationsFolder: 'drizzle-external' })
   console.log('[external-migrate] Done.')
   await pool.end()
+  closeExternalConnector()
 }
 
 main().catch((err) => {

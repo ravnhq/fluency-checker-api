@@ -1,13 +1,8 @@
 import { Pool } from 'pg'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import * as externalSchema from './external-schema'
-import { resolveSsl } from './ssl'
+import { getExternalPoolConfig } from './external-pool-config'
 
-const url = process.env.EXTERNAL_DATABASE_URL!
-
-const pool = new Pool({
-  connectionString: url,
-  ssl: resolveSsl(url),
-})
+const pool = new Pool(await getExternalPoolConfig())
 
 export const externalDb = drizzle(pool, { schema: externalSchema })
