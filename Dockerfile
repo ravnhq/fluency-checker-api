@@ -43,9 +43,13 @@ WORKDIR /app
 # Copy production node_modules from prod-deps stage
 COPY --from=prod-deps /app/node_modules ./node_modules
 
-# Copy server source + migration assets
+# Copy server source + migration assets (both migration histories — drizzle/
+# for the interactive product's own DATABASE_URL, drizzle-external/ for the
+# external API's EXTERNAL_DATABASE_URL/Cloud SQL — since runner-backend only
+# ever runs the latter but shares this base stage with runner)
 COPY src/server/  ./src/server/
 COPY drizzle/     ./drizzle/
+COPY drizzle-external/ ./drizzle-external/
 COPY drizzle.config.ts tsconfig.json package.json ./
 
 # Copy the frontend files imported by the server at runtime
