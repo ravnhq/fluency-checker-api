@@ -69,7 +69,9 @@ create_if_missing() {
   if output=$("$@" 2>&1); then
     return 0
   fi
-  if grep -qi "already exists" <<<"$output"; then
+  # GCS's own "already own it" 409 doesn't contain the string "already
+  # exists" — match both phrasings rather than assuming one wording.
+  if grep -qiE "already exists|already own" <<<"$output"; then
     warn "${description} already exists — skipping."
     return 0
   fi
