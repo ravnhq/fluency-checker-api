@@ -24,6 +24,13 @@ export const externalAssessments = pgTable('external_assessments', {
   objectKey: text('object_key'),
   resultJson: text('result_json'),
   error: text('error'),
+  // Internal-only — never returned by GET /assessments/:id (that handler
+  // whitelists exactly jobId/status/result/error). Holds the raw failure
+  // detail (message, finishReason, token usage, retry attempt) that `error`
+  // deliberately doesn't expose to callers, so a real incident is queryable
+  // straight from this table instead of digging through Cloud Run logs
+  // (which only keep ~30 days and aren't indexed by job).
+  debugInfo: text('debug_info'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 })

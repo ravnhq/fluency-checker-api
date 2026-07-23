@@ -206,6 +206,23 @@ JSON
     --lifecycle-file=/tmp/gcs-lifecycle.json
   rm -f /tmp/gcs-lifecycle.json
 
+  # Callers (English Coordinator's browser, or this product's own frontend)
+  # PUT the recording file straight to this bucket using the presigned URL
+  # from GET /upload-url — a browser enforces CORS on that cross-origin PUT,
+  # so the bucket needs a CORS policy or every browser-direct upload fails
+  # with an opaque CORS error (curl/Node fetch don't enforce CORS, so this
+  # was invisible until a real browser exercised the flow). Wildcard origin
+  # is fine here: the real authorization is the presigned URL's signature,
+  # not the caller's origin, and it survives callers' dev ports/domains
+  # changing without needing this re-run.
+  info "Setting a wildcard-origin CORS policy on the bucket (browser uploads)…"
+  cat > /tmp/gcs-cors.json <<'JSON'
+[{"origin": ["*"], "method": ["PUT", "GET"], "responseHeader": ["Content-Type"], "maxAgeSeconds": 3600}]
+JSON
+  gcloud storage buckets update "gs://${GCS_BUCKET}" \
+    --cors-file=/tmp/gcs-cors.json
+  rm -f /tmp/gcs-cors.json
+
   info "Creating runtime service account (${RUNTIME_SA})…"
   create_if_missing "Runtime service account" \
     gcloud iam service-accounts create "$RUNTIME_SA_ID" \

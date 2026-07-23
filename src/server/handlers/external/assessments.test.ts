@@ -139,6 +139,7 @@ describe('GET /assessments/:id (external)', () => {
       objectKey: 'recordings/external/uuid/recording.mp3',
       resultJson: JSON.stringify({ overallLevel: 'B2' }),
       error: null,
+      debugInfo: null,
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
     })
@@ -150,6 +151,8 @@ describe('GET /assessments/:id (external)', () => {
     expect(body.jobId).toBe('job-1')
     expect(body.status).toBe('completed')
     expect(body.result).toEqual({ overallLevel: 'B2' })
+    // Internal-only — never leaked to external callers (see external-schema.ts).
+    expect(body).not.toHaveProperty('debugInfo')
   })
 
   it('returns 404 when not found', async () => {

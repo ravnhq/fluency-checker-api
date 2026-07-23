@@ -1,8 +1,9 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
   computeOverallLevel,
   computeConfidence,
   toUserError,
+  attemptWithRetry,
 } from './assessment'
 import {
   singleAssessmentSchema,
@@ -360,5 +361,63 @@ describe('contentSchema', () => {
       contentSummary: 'x'.repeat(10),
     })
     expect(result.success).toBe(false)
+  })
+})
+
+// ── attemptWithRetry ──────────────────────────────────────────────────────────
+
+describe('attemptWithRetry', () => {
+  it('returns the result on the first success, without retrying', async () => {
+    const factory = vi.fn().mockResolvedValue('ok')
+    const log = vi.fn().mockResolvedValue(undefined)
+
+    const result = await attemptWithRetry('delivery', factory, log)
+
+    expect(result).toBe('ok')
+    expect(factory).toHaveBeenCalledTimes(1)
+    expect(log).not.toHaveBeenCalled()
+  })
+
+  it('retries once after a failure and succeeds on the second attempt', async () => {
+    const factory = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('no object generated'))
+      .mockResolvedValueOnce('ok on retry')
+    const log = vi.fn().mockResolvedValue(undefined)
+
+    const result = await attemptWithRetry('delivery', factory, log)
+
+    expect(result).toBe('ok on retry')
+    expect(factory).toHaveBeenCalledTimes(2)
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining('attempt 1 failed — retrying'),
+    )
+  })
+
+  it('succeeds on the third attempt (2 retries)', async () => {
+    const factory = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('no object generated'))
+      .mockRejectedValueOnce(new Error('no object generated again'))
+      .mockResolvedValueOnce('ok on third try')
+    const log = vi.fn().mockResolvedValue(undefined)
+
+    const result = await attemptWithRetry('delivery', factory, log)
+
+    expect(result).toBe('ok on third try')
+    expect(factory).toHaveBeenCalledTimes(3)
+    expect(log).toHaveBeenCalledTimes(2)
+  })
+
+  it('throws the last error once all attempts are exhausted, logging a retry announcement after each non-final failure', async () => {
+    const err = new Error('still no object generated')
+    const factory = vi.fn().mockRejectedValue(err)
+    const log = vi.fn().mockResolvedValue(undefined)
+
+    await expect(attemptWithRetry('content', factory, log)).rejects.toBe(err)
+    expect(factory).toHaveBeenCalledTimes(3)
+    // Retry announcements after attempts 1 and 2 — none after the final,
+    // non-retried failure on attempt 3.
+    expect(log).toHaveBeenCalledTimes(2)
   })
 })

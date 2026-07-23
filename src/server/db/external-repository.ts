@@ -59,10 +59,16 @@ export async function completeExternalAssessment(
 export async function failExternalAssessment(
   id: string,
   error: string,
+  debugInfo?: string,
 ): Promise<void> {
   await externalDb
     .update(externalAssessments)
-    .set({ status: 'failed', error, updatedAt: new Date().toISOString() })
+    .set({
+      status: 'failed',
+      error,
+      debugInfo: debugInfo ?? null,
+      updatedAt: new Date().toISOString(),
+    })
     .where(eq(externalAssessments.id, id))
 }
 

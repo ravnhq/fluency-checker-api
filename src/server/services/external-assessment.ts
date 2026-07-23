@@ -21,6 +21,26 @@ import type { SSEStream } from '../lib/sse'
 // on this object by the functions we call, so the cast is safe.
 const NOOP_STREAM = { writeSSE: async () => {} } as unknown as SSEStream
 
+/**
+ * Everything AI-SDK errors (NoObjectGeneratedError etc.) can carry beyond
+ * `err.message`, joined into one string for the internal-only `debugInfo`
+ * column — see external-schema.ts's comment on why this is separate from
+ * the sanitised `error` field callers see.
+ */
+function buildDebugInfo(err: unknown, rawMessage: string): string {
+  const parts = [rawMessage]
+  if (err instanceof Error && err.stack) parts.push(err.stack)
+  const record = err as Record<string, unknown>
+  if (typeof record.text === 'string') {
+    parts.push(`raw text (first 2000 chars): ${record.text.slice(0, 2000)}`)
+  }
+  if (record.cause) parts.push(`cause: ${String(record.cause)}`)
+  if (record.finishReason) parts.push(`finishReason: ${String(record.finishReason)}`)
+  if (record.usage) parts.push(`usage: ${JSON.stringify(record.usage)}`)
+  if (record.responseBody) parts.push(`responseBody: ${String(record.responseBody)}`)
+  return parts.join('\n')
+}
+
 export interface RunExternalAssessmentOpts {
   jobId: string
   objectKey: string
@@ -67,7 +87,11 @@ export async function runExternalAssessment(
   } catch (err) {
     const rawMessage = err instanceof Error ? err.message : String(err)
     console.error(`[external:${jobId}] FAILED — ${rawMessage}`)
-    await failExternalAssessment(jobId, toUserError(err))
+    await failExternalAssessment(
+      jobId,
+      toUserError(err),
+      buildDebugInfo(err, rawMessage),
+    )
   } finally {
     await deleteObject(objectKey).catch((e: Error) =>
       console.warn(

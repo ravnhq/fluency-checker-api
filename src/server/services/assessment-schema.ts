@@ -22,9 +22,16 @@ const mistake = z.object({
     'Filler',
     'Pronunciation',
   ]),
-  said: z.string().min(1),
-  fix: z.string().min(1),
-  tip: z.string().min(1),
+  // .catch() rather than a hard requirement: on long recordings with many
+  // mistakes, the model occasionally returns an empty string for one of
+  // these fields on a handful of entries (observed repeatedly past ~30
+  // mistakes in one response) — a min(1) failure on any single entry used
+  // to fail the entire generateObject call (NoObjectGeneratedError),
+  // discarding an otherwise-valid assessment. A placeholder for the one
+  // field is far better than losing the whole result.
+  said: z.string().min(1).catch('(unspecified)'),
+  fix: z.string().min(1).catch('(unspecified)'),
+  tip: z.string().min(1).catch('(unspecified)'),
   timeSec: z.number().min(0),
   severity: z.enum(['minor', 'moderate', 'major']),
 })

@@ -1,0 +1,1 @@
+ALTER TABLE "external_assessments" ADD COLUMN "debug_info" text;

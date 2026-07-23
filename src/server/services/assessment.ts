@@ -192,6 +192,52 @@ export async function callLLM(
   return object
 }
 
+/** Logs a generateObject failure with everything NoObjectGeneratedError exposes. */
+function logCallFailure(
+  label: string,
+  err: unknown,
+  attempt: number,
+  attempts: number,
+): void {
+  const body = (err as Record<string, unknown>).responseBody
+  // text/cause explain a schema mismatch; finishReason/usage explain an
+  // empty generation (e.g. finishReason 'length' = hit the output token cap
+  // before producing anything, vs a genuine provider-side failure).
+  const text = (err as Record<string, unknown>).text
+  const cause = (err as Record<string, unknown>).cause
+  const finishReason = (err as Record<string, unknown>).finishReason
+  const usage = (err as Record<string, unknown>).usage
+  console.error(
+    `[dual/${label}] call failed (attempt ${attempt}/${attempts}) — ${err instanceof Error ? err.message : String(err)}`,
+    body ? `\n  body: ${String(body)}` : '',
+    typeof text === 'string'
+      ? `\n  raw text (first 2000 chars): ${text.slice(0, 2000)}`
+      : '',
+    cause ? `\n  cause: ${String(cause)}` : '',
+    finishReason ? `\n  finishReason: ${String(finishReason)}` : '',
+    usage ? `\n  usage: ${JSON.stringify(usage)}` : '',
+  )
+}
+
+export async function attemptWithRetry<T>(
+  label: string,
+  factory: () => Promise<T>,
+  log: (msg: string) => Promise<void>,
+  attempts = 3,
+): Promise<T> {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      return await factory()
+    } catch (err) {
+      logCallFailure(label, err, attempt, attempts)
+      if (attempt === attempts) throw err
+      await log(`[dual/${label}] attempt ${attempt} failed — retrying…`)
+    }
+  }
+  // Unreachable — the loop always either returns or throws on its last attempt.
+  throw new Error(`[dual/${label}] exhausted retries`)
+}
+
 /**
  * Dual-call pipeline (recommendation #3 from docs/llm-configuration.md).
  *
@@ -218,20 +264,18 @@ export async function callLLMDual(
   const t0 = Date.now()
   const llmModel = openrouter(model)
 
-  const wrap = <T>(label: string, p: Promise<T>): Promise<T> =>
-    p.catch((err: unknown) => {
-      const body = (err as Record<string, unknown>).responseBody
-      console.error(
-        `[dual/${label}] call failed — ${err instanceof Error ? err.message : String(err)}`,
-        body ? `\n  body: ${String(body)}` : '',
-      )
-      throw err
-    })
+  // Up to 2 retries (3 attempts total): repeated local repro runs against
+  // real ~9MB/50min audio confirm "the model did not return a response" is
+  // an intermittent provider-side hiccup, not a hard size/duration limit —
+  // it's reproduced inconsistently (same file: fails once, succeeds once,
+  // fails-then-succeeds-on-retry once), so it isn't reliably reproducible
+  // enough to chase further; extra retry headroom is the practical mitigation.
+  const wrap = <T>(label: string, factory: () => Promise<T>): Promise<T> =>
+    attemptWithRetry(label, factory, log)
 
   const [deliveryRes, contentRes] = await Promise.all([
     // Call 1 — audio only, delivery dimensions
-    wrap(
-      'delivery',
+    wrap('delivery', () =>
       generateObject({
         model: llmModel,
         schema: deliverySchema,
@@ -247,8 +291,7 @@ export async function callLLMDual(
       }),
     ),
     // Call 2 — transcript only, content dimensions
-    wrap(
-      'content',
+    wrap('content', () =>
       generateObject({
         model: llmModel,
         schema: contentSchema,
