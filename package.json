@@ -31,7 +31,7 @@
     "@aws-sdk/lib-storage": "3.1022.0",
     "@aws-sdk/s3-request-presigner": "^3.1015.0",
     "@fontsource-variable/geist": "5.2.8",
-    "@hono/node-server": "1.19.13",
+    "@hono/node-server": "2.0.10",
     "@hono/oauth-providers": "0.8.5",
     "@openrouter/ai-sdk-provider": "^2.3.1",
     "@tailwindcss/vite": "^4.1.18",
