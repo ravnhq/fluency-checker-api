@@ -2,7 +2,7 @@
 
 ## Overview
 
-An assessment takes a recording (audio or video) plus an optional transcript and produces a structured CEFR evaluation across 9 dimensions. The pipeline has three entry points and two LLM modes.
+An assessment takes a recording (audio or video) plus an optional transcript and produces a structured CEFR evaluation. The dual pipeline (default) scores 11 dimensions; the legacy single-call pipeline scores the original 9. The pipeline has three entry points and two LLM modes.
 
 ## Entry points
 
@@ -76,7 +76,9 @@ Video is written to a temp file first, converted, then the MP3 is read back. Bot
 
 ### Single-call (baseline)
 
-One `generateObject` call with all 9 dimensions. Audio and transcript are sent together. The model scores all dimensions in one response.
+One `generateObject` call with the original 9 dimensions. Audio and transcript are sent together. The model scores all dimensions in one response.
+
+This pipeline was deliberately **not** extended with the two newer dimensions (`professionalCommunication`, `discourseManagement`, or per-dimension `nextLevelGuidance`) — production always uses `pipeline: 'dual'`, so this stays a stable 9-dimension baseline for eval comparison rather than picking up ongoing changes.
 
 **Risk:** The model may anchor on the transcript for delivery dimensions (pronunciation, fluency, accent) even though the audio is present. Published research (Gadhia et al., arXiv 2602.11488) shows Gemini ignores the audio ~16% of the time when a transcript is present.
 
@@ -88,12 +90,13 @@ Two parallel `generateObject` calls targeting separate prompt files and Zod sche
 flowchart TD
     subgraph "Promise.all"
         D["Delivery call\nsystem-prompt-delivery.txt\ndeliverySchema\n\nInput: audio only — NO transcript\nOutputs: pronunciation, fluency,\nacent, interaction + deliverySummary"]
-        C["Content call\nsystem-prompt-content.txt\ncontentSchema\n\nInput: transcript only — NO audio\nOutputs: vocabulary, grammar,\ncoherence, pragmatics,\ntaskAchievement + contentSummary"]
+        C["Content call\nsystem-prompt-content.txt\ncontentSchema\n\nInput: transcript only — NO audio\nOutputs: vocabulary, grammar,\ncoherence, pragmatics, taskAchievement,\nprofessionalCommunication,\ndiscourseManagement + contentSummary"]
     end
     D --> M[merge scores]
     C --> M
-    M --> OL[computeOverallLevel\nmedian of 9 dimensions]
+    M --> OL[computeOverallLevel\nmedian of 11 dimensions]
     OL --> CF[computeConfidence\ndimension spread + B1/B2 flag]
+    OL --> NL[computeNextLevelGuidance\nlowest-scoring dimensions, joined]
 ```
 
 **Why this works:** The delivery call receives no transcript at all, so the model is forced to listen to the audio. The content call receives no audio, so it focuses entirely on the language patterns in the transcript. Transcript dominance is eliminated at the architecture level, not just through prompt instructions.
@@ -104,9 +107,11 @@ flowchart TD
 
 | File | Pipeline | Dimensions |
 |------|----------|-----------|
-| `system-prompt.txt` | single | all 9 |
+| `system-prompt.txt` | single | all 9 (legacy baseline — never gains the two dual-only dimensions below) |
 | `system-prompt-delivery.txt` | dual — call 1 | pronunciation, fluency, accent, interaction |
-| `system-prompt-content.txt` | dual — call 2 | vocabulary, grammar, coherence, pragmatics, taskAchievement |
+| `system-prompt-content.txt` | dual — call 2 | vocabulary, grammar, coherence, pragmatics, taskAchievement, professionalCommunication, discourseManagement |
+
+`professionalCommunication` and `discourseManagement` were added from the English team's own manual grading rubric (see `docs/llm-configuration.md`'s Recommendations section) — judged from what's said, not acoustics, so they live in the content call only.
 
 The `{{nameClause}}` placeholder in each file is replaced at runtime with `The candidate's name is "…". ` by `buildSystemPrompt` / `buildDeliveryPrompt` / `buildContentPrompt` in `src/server/services/prompt.ts`.
 
@@ -117,14 +122,14 @@ The `{{nameClause}}` placeholder in each file is replaced at runtime with `The c
 ```
 singleAssessmentSchema  ──── overallLevel + 9 dimensionScores + summary
 deliverySchema          ──── 4 dimensionScores + deliverySummary
-contentSchema           ──── 5 dimensionScores + contentSummary
+contentSchema           ──── 7 dimensionScores + contentSummary
 ```
 
-Each `dimensionScore` requires `level: CefrLevel`, `score: int 0–100`, and `summary: string min(10)`. If the model returns a score outside the valid range or an invalid CEFR code the SDK throws before the response reaches our code.
+Each `dimensionScore` requires `level: CefrLevel`, `score: int 0–100`, and `summary: string min(10)`, plus an *optional* `nextLevelGuidance: string min(10)` — one sentence on what's needed for the next level on that dimension specifically, kept separate from `summary`'s prose so it can be aggregated deterministically (see `computeNextLevelGuidance` below). It's optional at the schema level so the legacy single-call prompt doesn't need to populate it, but both `system-prompt-delivery.txt` and `system-prompt-content.txt` are instructed to always include it. If the model returns a score outside the valid range or an invalid CEFR code the SDK throws before the response reaches our code.
 
 ## Overall level computation
 
-The server always **recomputes** `overallLevel` from the dimension scores rather than trusting the model's own estimate. The algorithm is the conservative median: with 9 dimensions, the 5th value when sorted ascending. For even counts, the lower of the two middle values is used.
+The server always **recomputes** `overallLevel` from the dimension scores rather than trusting the model's own estimate. The algorithm is the conservative median — with 11 dimensions (dual pipeline) that's the 6th value when sorted ascending; with 9 (single-call), the 5th. For even counts, the lower of the two middle values is used.
 
 ```
 sorted levels: A2 B1 B1 B1 B2 B2 C1 C1 C1
@@ -151,6 +156,14 @@ flowchart TD
 `confidence` is stored in `resultJson` alongside `overallLevel` and surfaced in the UI as:
 - **Card**: amber `⚠ Review` badge (low) or grey `⚠ Mixed` badge (medium)
 - **Detail**: contextual banner explaining the specific reason
+
+## Gap-to-next-level guidance
+
+After `computeConfidence`, `computeNextLevelGuidance` synthesizes a holistic "what's holding you back from the next level" paragraph — sourced from the English team's own manual rubric. It picks the 2–3 lowest-*scoring* dimensions (numeric score, for finer tie-breaking than CEFR band alone) and joins their own `nextLevelGuidance` sentences.
+
+This is computed in code, not via a third LLM call: the delivery and content calls run in parallel with no shared context, so nothing is positioned to write a cross-dimension synthesis directly, and a synthesis call would add latency/cost/another failure point to a pipeline chosen specifically for speed and accuracy. Dimensions missing `nextLevelGuidance` (e.g. from the legacy single-call pipeline) are skipped; the result is `undefined` if no dimension has it.
+
+`nextLevelGuidance` is stored in `resultJson` alongside `overallLevel` and `confidence`.
 
 ## Error handling
 

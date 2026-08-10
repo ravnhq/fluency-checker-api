@@ -498,24 +498,34 @@ Based on the research above, here are the concrete changes ordered by impact vs 
 
 ---
 
-#### 2. Add calibration examples to the system prompt
+#### 2. Add calibration examples to the system prompt — ✅ Done (2026-08-05)
 
-Add a `### Speech Sample Anchors` subsection to Section 2 of `system-prompt.txt` with one real candidate excerpt per CEFR level, labeled by your English teacher.
+Added a `### Speech Sample Anchors` subsection to all three prompt files
+(`system-prompt.txt`, `system-prompt-content.txt`, `system-prompt-delivery.txt`), one excerpt
+per CEFR level B1–C2, as part of the top-band-deflation fix (see the eval run from
+2026-08-05: all three production models were scoring genuine C1/C2 speakers a full band low).
 
-Format:
+Source ended up being **official Cambridge Assessment English examiner-commentary PDFs**
+rather than a teacher-labeling session — Cambridge publishes these alongside their public
+sample speaking-test videos, and they already quote candidate speech verbatim with
+per-dimension, per-level rationale in exactly the format this section originally proposed.
+Candidates used: Kenza & Mohammed (B1 Preliminary), Kok Wee & Chris (B2 First), Dario & Jackie
+(C1 Advanced), Derk & Annick (C2 Proficiency) — all confirmed to have zero overlap with this
+repo's own eval fixtures (`evals/fixtures/`), which use a different set of official Cambridge
+sample pairs (Roberto/Simone, Victoria/Edward, Raphael/Maud, Rodrigo/Ollin, Obed). Using the
+same candidates as prompt exemplars and eval fixtures would have contaminated the eval — it
+would stop measuring genuine calibration and start measuring recognition of a memorized example.
 
-```
-**B1 example (labeled by certified assessor):**
-"In my last job I was responsible for coordinate the team and make sure
-the deadline was respected. Sometimes was difficult because the team
-is in different timezone."
-→ Grammar: B1 — systematic preposition errors, tense inconsistency
-→ Fluency: B1 — maintains speech but uneven tempo, mid-sentence restarts
-```
+Delivery dimensions (pronunciation/fluency/accent/interaction, scored from audio only) used
+audio-observable-behavior descriptions from the same official commentary (e.g. "produces
+extended stretches of language with very little hesitation," stress/intonation notes) rather
+than transcript quotes, since a text excerpt has no acoustic content to anchor pronunciation or
+fluency to — pasting one in would have reinforced the exact transcript-dominance failure mode
+Fix #1 above exists to prevent.
 
-**Why:** The Yancey/Duolingo benchmark shows this single change moves QWK from ~0.50 to ~0.81. Your current Section 2 has descriptive anchors (good) but no speech samples (the actual calibration signal). Your English teacher's existing labeled interviews are the source material.
-
-**Cost:** One session with your English teacher to extract and label 6 short excerpts.
+**Effect on this doc's earlier calibration example** (line ~508): superseded by the
+implementation above — it used a synthetic example, not a real one; the shipped version uses
+only real, officially-scored excerpts.
 
 ---
 
@@ -625,16 +635,31 @@ for (const [l1, group] of Object.entries(byL1)) {
 
 ---
 
+#### 7. Expand dimensions to match the English team's manual rubric (implemented)
+
+The English team has been informally grading candidates via a ChatGPT-based rubric that partially extends this pipeline's original 9 dimensions. Two of its categories had no equivalent here: **Professional Communication** (does the candidate communicate — in English — the way an experienced professional in their field would, independent of domain/technical correctness) and **Discourse Management** (managing a _multi-turn_ conversation's structure: transition markers, referencing back, topic-shift signaling — distinct from `coherence`, which scores organizing a _single_ extended turn).
+
+Both were added to the content call only (`contentSchema` / `system-prompt-content.txt`) — they're judged from what's said, not acoustics — with their own A1–C2 descriptors, calibration anchors, and an explicit inflation-trap warning (`professionalCommunication` is easy to over-score for a technically-correct-but-disorganized answer; don't let domain competence bleed into the language score).
+
+The rubric also included a synthesized "what's holding you back from the next level" paragraph drawing on multiple dimensions at once. Rather than a third LLM call (the delivery/content calls run in parallel with no shared context to write this from, and a synthesis call would add latency/cost/another failure point), each `dimensionScore` gained an optional `nextLevelGuidance` field (split out from `summary`'s prose so it's aggregable), and `computeNextLevelGuidance` (`assessment.ts`) picks the 2–3 lowest-scoring dimensions and joins their guidance in code.
+
+The legacy single-call pipeline (`system-prompt.txt` / `singleAssessmentSchema`) was deliberately left at the original 9 dimensions — production always uses `pipeline: 'dual'`, so it stays a stable baseline for eval comparison rather than picking up ongoing dimension changes.
+
+**Calibration status:** eval fixtures exist for B1/B2; C1/C2/native-speaker fixtures are pending (see `evals/README.md`) — expect several rounds of descriptor-wording iteration once those land, same as any new dimension.
+
+---
+
 ### Summary Table
 
-| Change                         | Impact          | Effort                  | Do first?      |
-| ------------------------------ | --------------- | ----------------------- | -------------- |
-| Fix transcript framing         | High            | 1 line                  | ✅ Yes         |
-| Add calibration examples       | High            | 1 day (teacher session) | ✅ Yes         |
-| Split into 2 calls             | High            | 1–2 days                | Soon           |
-| Surface confidence/uncertainty | Medium          | 0.5 days                | Soon           |
-| Inject acoustic features       | Medium          | 2–3 days                | Next sprint    |
-| Track per-L1 accuracy          | Risk mitigation | 1 day setup             | Before scaling |
+| Change                              | Impact          | Effort                 | Do first?      |
+| ----------------------------------- | --------------- | ---------------------- | -------------- |
+| Fix transcript framing              | High            | 1 line                 | ✅ Done        |
+| Add calibration examples            | High            | 1 day (Cambridge PDFs) | ✅ Done        |
+| Split into 2 calls                  | High            | 1–2 days               | Soon           |
+| Surface confidence/uncertainty      | Medium          | 0.5 days               | Soon           |
+| Inject acoustic features            | Medium          | 2–3 days               | Next sprint    |
+| Track per-L1 accuracy               | Risk mitigation | 1 day setup            | Before scaling |
+| Expand dims per English team rubric | Medium          | 1 day                  | ✅ Done        |
 
 ---
 

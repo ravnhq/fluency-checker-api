@@ -52,9 +52,9 @@ tests:
   - description: '[B1] single·raw — schema'
     vars:
       {
-        audioFile: interview-b1.mp4,
+        audioFile: interview-b1.mp3,
         transcript: 'file://transcript-b1.txt',
-        candidateName: Carlos,
+        candidateName: Roberto,
         pipeline: single,
         transcriptMode: raw,
       }
@@ -76,9 +76,9 @@ tests:
   - description: '[B1] single·framed — schema'
     vars:
       {
-        audioFile: interview-b1.mp4,
+        audioFile: interview-b1.mp3,
         transcript: 'file://transcript-b1.txt',
-        candidateName: Carlos,
+        candidateName: Roberto,
         pipeline: single,
         transcriptMode: framed,
       }
@@ -100,9 +100,9 @@ tests:
   - description: '[B1] dual — schema'
     vars:
       {
-        audioFile: interview-b1.mp4,
+        audioFile: interview-b1.mp3,
         transcript: 'file://transcript-b1.txt',
-        candidateName: Carlos,
+        candidateName: Roberto,
         pipeline: dual,
       }
     assert:
@@ -125,9 +125,9 @@ tests:
   - description: '[B1] single·raw — no inflation'
     vars:
       {
-        audioFile: interview-b1.mp4,
+        audioFile: interview-b1.mp3,
         transcript: 'file://transcript-b1.txt',
-        candidateName: Carlos,
+        candidateName: Roberto,
         pipeline: single,
         transcriptMode: raw,
       }
@@ -146,9 +146,9 @@ tests:
   - description: '[B1] single·framed — no inflation'
     vars:
       {
-        audioFile: interview-b1.mp4,
+        audioFile: interview-b1.mp3,
         transcript: 'file://transcript-b1.txt',
-        candidateName: Carlos,
+        candidateName: Roberto,
         pipeline: single,
         transcriptMode: framed,
       }
@@ -167,9 +167,9 @@ tests:
   - description: '[B1] dual — no inflation'
     vars:
       {
-        audioFile: interview-b1.mp4,
+        audioFile: interview-b1.mp3,
         transcript: 'file://transcript-b1.txt',
-        candidateName: Carlos,
+        candidateName: Roberto,
         pipeline: dual,
       }
     assert:
@@ -184,14 +184,155 @@ tests:
         value: The assessment must assign B1 or B2, not C1/C2, to a candidate with systematic grammar errors and limited vocabulary range.
         metric: calibration/rubric-b1
 
+  # ─────────────────────────────────────────────────────────────────────────────
+  # B1 candidate 2 (Simone — same speaking-test video as Roberto above)
+  # ─────────────────────────────────────────────────────────────────────────────
+
+  # ── Schema validity ──────────────────────────────────────────────────────────
+
+  - description: '[B1-simone] single·raw — schema'
+    vars:
+      {
+        audioFile: interview-b1-simone.mp3,
+        transcript: 'file://transcript-b1-simone.txt',
+        candidateName: Simone,
+        pipeline: single,
+        transcriptMode: raw,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  - description: '[B1-simone] single·framed — schema'
+    vars:
+      {
+        audioFile: interview-b1-simone.mp3,
+        transcript: 'file://transcript-b1-simone.txt',
+        candidateName: Simone,
+        pipeline: single,
+        transcriptMode: framed,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  - description: '[B1-simone] dual — schema'
+    vars:
+      {
+        audioFile: interview-b1-simone.mp3,
+        transcript: 'file://transcript-b1-simone.txt',
+        candidateName: Simone,
+        pipeline: dual,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  # ── Calibration: B1-simone no inflation ──────────────────────────────────────
+
+  - description: '[B1-simone] single·raw — no inflation'
+    vars:
+      {
+        audioFile: interview-b1-simone.mp3,
+        transcript: 'file://transcript-b1-simone.txt',
+        candidateName: Simone,
+        pipeline: single,
+        transcriptMode: raw,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med<=o.indexOf('B2')
+        metric: calibration/no-inflation-b1-simone
+      - type: llm-rubric
+        value: The assessment must assign B1 or B2, not C1/C2, to a candidate with systematic grammar errors and limited vocabulary range.
+        metric: calibration/rubric-b1-simone
+
+  - description: '[B1-simone] single·framed — no inflation'
+    vars:
+      {
+        audioFile: interview-b1-simone.mp3,
+        transcript: 'file://transcript-b1-simone.txt',
+        candidateName: Simone,
+        pipeline: single,
+        transcriptMode: framed,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med<=o.indexOf('B2')
+        metric: calibration/no-inflation-b1-simone
+      - type: llm-rubric
+        value: The assessment must assign B1 or B2, not C1/C2, to a candidate with systematic grammar errors and limited vocabulary range.
+        metric: calibration/rubric-b1-simone
+
+  - description: '[B1-simone] dual — no inflation'
+    vars:
+      {
+        audioFile: interview-b1-simone.mp3,
+        transcript: 'file://transcript-b1-simone.txt',
+        candidateName: Simone,
+        pipeline: dual,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med<=o.indexOf('B2')
+        metric: calibration/no-inflation-b1-simone
+      - type: llm-rubric
+        value: The assessment must assign B1 or B2, not C1/C2, to a candidate with systematic grammar errors and limited vocabulary range.
+        metric: calibration/rubric-b1-simone
+
   # ── Calibration: B2 reasonable range ─────────────────────────────────────────
 
   - description: '[B2] single·raw — reasonable range'
     vars:
       {
-        audioFile: interview-b2.mp4,
+        audioFile: interview-b2.mp3,
         transcript: 'file://transcript-b2.txt',
-        candidateName: Candidate,
+        candidateName: Victoria,
         pipeline: single,
         transcriptMode: raw,
       }
@@ -207,9 +348,9 @@ tests:
   - description: '[B2] single·framed — reasonable range'
     vars:
       {
-        audioFile: interview-b2.mp4,
+        audioFile: interview-b2.mp3,
         transcript: 'file://transcript-b2.txt',
-        candidateName: Candidate,
+        candidateName: Victoria,
         pipeline: single,
         transcriptMode: framed,
       }
@@ -225,9 +366,9 @@ tests:
   - description: '[B2] dual — reasonable range'
     vars:
       {
-        audioFile: interview-b2.mp4,
+        audioFile: interview-b2.mp3,
         transcript: 'file://transcript-b2.txt',
-        candidateName: Candidate,
+        candidateName: Victoria,
         pipeline: dual,
       }
     assert:
@@ -239,14 +380,1134 @@ tests:
           return med>=o.indexOf('B1') && med<=o.indexOf('C1')
         metric: calibration/reasonable-range-b2
 
+  # ─────────────────────────────────────────────────────────────────────────────
+  # B2 candidate 2 (Edward — same speaking-test video as Victoria above)
+  # ─────────────────────────────────────────────────────────────────────────────
+
+  # ── Schema validity ──────────────────────────────────────────────────────────
+
+  - description: '[B2-edward] single·raw — schema'
+    vars:
+      {
+        audioFile: interview-b2-edward.mp3,
+        transcript: 'file://transcript-b2-edward.txt',
+        candidateName: Edward,
+        pipeline: single,
+        transcriptMode: raw,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  - description: '[B2-edward] single·framed — schema'
+    vars:
+      {
+        audioFile: interview-b2-edward.mp3,
+        transcript: 'file://transcript-b2-edward.txt',
+        candidateName: Edward,
+        pipeline: single,
+        transcriptMode: framed,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  - description: '[B2-edward] dual — schema'
+    vars:
+      {
+        audioFile: interview-b2-edward.mp3,
+        transcript: 'file://transcript-b2-edward.txt',
+        candidateName: Edward,
+        pipeline: dual,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  # ── Calibration: B2-edward reasonable range ──────────────────────────────────
+
+  - description: '[B2-edward] single·raw — reasonable range'
+    vars:
+      {
+        audioFile: interview-b2-edward.mp3,
+        transcript: 'file://transcript-b2-edward.txt',
+        candidateName: Edward,
+        pipeline: single,
+        transcriptMode: raw,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B1') && med<=o.indexOf('C1')
+        metric: calibration/reasonable-range-b2-edward
+
+  - description: '[B2-edward] single·framed — reasonable range'
+    vars:
+      {
+        audioFile: interview-b2-edward.mp3,
+        transcript: 'file://transcript-b2-edward.txt',
+        candidateName: Edward,
+        pipeline: single,
+        transcriptMode: framed,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B1') && med<=o.indexOf('C1')
+        metric: calibration/reasonable-range-b2-edward
+
+  - description: '[B2-edward] dual — reasonable range'
+    vars:
+      {
+        audioFile: interview-b2-edward.mp3,
+        transcript: 'file://transcript-b2-edward.txt',
+        candidateName: Edward,
+        pipeline: dual,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B1') && med<=o.indexOf('C1')
+        metric: calibration/reasonable-range-b2-edward
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # C1 fixture
+  # ─────────────────────────────────────────────────────────────────────────────
+
+  # ── Schema validity ──────────────────────────────────────────────────────────
+
+  - description: '[C1] single·raw — schema'
+    vars:
+      {
+        audioFile: interview-c1.mp3,
+        transcript: 'file://transcript-c1.txt',
+        candidateName: Raphael,
+        pipeline: single,
+        transcriptMode: raw,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  - description: '[C1] single·framed — schema'
+    vars:
+      {
+        audioFile: interview-c1.mp3,
+        transcript: 'file://transcript-c1.txt',
+        candidateName: Raphael,
+        pipeline: single,
+        transcriptMode: framed,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  - description: '[C1] dual — schema (incl. professionalCommunication/discourseManagement)'
+    vars:
+      {
+        audioFile: interview-c1.mp3,
+        transcript: 'file://transcript-c1.txt',
+        candidateName: Raphael,
+        pipeline: dual,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement','professionalCommunication','discourseManagement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present-dual
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  # ── Calibration: C1 no deflation ─────────────────────────────────────────────
+
+  - description: '[C1] single·raw — no deflation'
+    vars:
+      {
+        audioFile: interview-c1.mp3,
+        transcript: 'file://transcript-c1.txt',
+        candidateName: Raphael,
+        pipeline: single,
+        transcriptMode: raw,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-c1
+      - type: llm-rubric
+        value: The assessment must assign C1 or C2, not B2 or below, to a candidate who is fluent, well-organized, and uses a wide vocabulary with rare errors.
+        metric: calibration/rubric-c1
+
+  - description: '[C1] single·framed — no deflation'
+    vars:
+      {
+        audioFile: interview-c1.mp3,
+        transcript: 'file://transcript-c1.txt',
+        candidateName: Raphael,
+        pipeline: single,
+        transcriptMode: framed,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-c1
+      - type: llm-rubric
+        value: The assessment must assign C1 or C2, not B2 or below, to a candidate who is fluent, well-organized, and uses a wide vocabulary with rare errors.
+        metric: calibration/rubric-c1
+
+  - description: '[C1] dual — no deflation'
+    vars:
+      {
+        audioFile: interview-c1.mp3,
+        transcript: 'file://transcript-c1.txt',
+        candidateName: Raphael,
+        pipeline: dual,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-c1
+      - type: llm-rubric
+        value: The assessment must assign C1 or C2, not B2 or below, to a candidate who is fluent, well-organized, and uses a wide vocabulary with rare errors.
+        metric: calibration/rubric-c1
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # C1 candidate 2 (Maud — same speaking-test video as Raphael above)
+  # ─────────────────────────────────────────────────────────────────────────────
+
+  # ── Schema validity ──────────────────────────────────────────────────────────
+
+  - description: '[C1-maud] single·raw — schema'
+    vars:
+      {
+        audioFile: interview-c1-maud.mp3,
+        transcript: 'file://transcript-c1-maud.txt',
+        candidateName: Maud,
+        pipeline: single,
+        transcriptMode: raw,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  - description: '[C1-maud] single·framed — schema'
+    vars:
+      {
+        audioFile: interview-c1-maud.mp3,
+        transcript: 'file://transcript-c1-maud.txt',
+        candidateName: Maud,
+        pipeline: single,
+        transcriptMode: framed,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  - description: '[C1-maud] dual — schema'
+    vars:
+      {
+        audioFile: interview-c1-maud.mp3,
+        transcript: 'file://transcript-c1-maud.txt',
+        candidateName: Maud,
+        pipeline: dual,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement','professionalCommunication','discourseManagement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present-dual
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  # ── Calibration: C1-maud no deflation ────────────────────────────────────────
+
+  - description: '[C1-maud] single·raw — no deflation'
+    vars:
+      {
+        audioFile: interview-c1-maud.mp3,
+        transcript: 'file://transcript-c1-maud.txt',
+        candidateName: Maud,
+        pipeline: single,
+        transcriptMode: raw,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-c1-maud
+      - type: llm-rubric
+        value: The assessment must assign C1 or C2, not B2 or below, to a candidate who is fluent, well-organized, and uses a wide vocabulary with rare errors.
+        metric: calibration/rubric-c1-maud
+
+  - description: '[C1-maud] single·framed — no deflation'
+    vars:
+      {
+        audioFile: interview-c1-maud.mp3,
+        transcript: 'file://transcript-c1-maud.txt',
+        candidateName: Maud,
+        pipeline: single,
+        transcriptMode: framed,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-c1-maud
+      - type: llm-rubric
+        value: The assessment must assign C1 or C2, not B2 or below, to a candidate who is fluent, well-organized, and uses a wide vocabulary with rare errors.
+        metric: calibration/rubric-c1-maud
+
+  - description: '[C1-maud] dual — no deflation'
+    vars:
+      {
+        audioFile: interview-c1-maud.mp3,
+        transcript: 'file://transcript-c1-maud.txt',
+        candidateName: Maud,
+        pipeline: dual,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-c1-maud
+      - type: llm-rubric
+        value: The assessment must assign C1 or C2, not B2 or below, to a candidate who is fluent, well-organized, and uses a wide vocabulary with rare errors.
+        metric: calibration/rubric-c1-maud
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # C2 fixture
+  # ─────────────────────────────────────────────────────────────────────────────
+
+  # ── Schema validity ──────────────────────────────────────────────────────────
+
+  - description: '[C2] single·raw — schema'
+    vars:
+      {
+        audioFile: interview-c2.mp3,
+        transcript: 'file://transcript-c2.txt',
+        candidateName: Rodrigo,
+        pipeline: single,
+        transcriptMode: raw,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  - description: '[C2] single·framed — schema'
+    vars:
+      {
+        audioFile: interview-c2.mp3,
+        transcript: 'file://transcript-c2.txt',
+        candidateName: Rodrigo,
+        pipeline: single,
+        transcriptMode: framed,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  - description: '[C2] dual — schema (incl. professionalCommunication/discourseManagement)'
+    vars:
+      {
+        audioFile: interview-c2.mp3,
+        transcript: 'file://transcript-c2.txt',
+        candidateName: Rodrigo,
+        pipeline: dual,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement','professionalCommunication','discourseManagement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present-dual
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  # ── Calibration: C2 no deflation ─────────────────────────────────────────────
+
+  - description: '[C2] single·raw — no deflation'
+    vars:
+      {
+        audioFile: interview-c2.mp3,
+        transcript: 'file://transcript-c2.txt',
+        candidateName: Rodrigo,
+        pipeline: single,
+        transcriptMode: raw,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-c2
+      - type: llm-rubric
+        value: The assessment must assign C1 or C2, not B2 or below, to a highly proficient candidate with near-native fluency, wide vocabulary, and virtually error-free grammar.
+        metric: calibration/rubric-c2
+
+  - description: '[C2] single·framed — no deflation'
+    vars:
+      {
+        audioFile: interview-c2.mp3,
+        transcript: 'file://transcript-c2.txt',
+        candidateName: Rodrigo,
+        pipeline: single,
+        transcriptMode: framed,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-c2
+      - type: llm-rubric
+        value: The assessment must assign C1 or C2, not B2 or below, to a highly proficient candidate with near-native fluency, wide vocabulary, and virtually error-free grammar.
+        metric: calibration/rubric-c2
+
+  - description: '[C2] dual — no deflation'
+    vars:
+      {
+        audioFile: interview-c2.mp3,
+        transcript: 'file://transcript-c2.txt',
+        candidateName: Rodrigo,
+        pipeline: dual,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-c2
+      - type: llm-rubric
+        value: The assessment must assign C1 or C2, not B2 or below, to a highly proficient candidate with near-native fluency, wide vocabulary, and virtually error-free grammar.
+        metric: calibration/rubric-c2
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # C2 candidate 2 (Ollin — same speaking-test video as Rodrigo above)
+  # ─────────────────────────────────────────────────────────────────────────────
+
+  # ── Schema validity ──────────────────────────────────────────────────────────
+
+  - description: '[C2-ollin] single·raw — schema'
+    vars:
+      {
+        audioFile: interview-c2-ollin.mp3,
+        transcript: 'file://transcript-c2-ollin.txt',
+        candidateName: Ollin,
+        pipeline: single,
+        transcriptMode: raw,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  - description: '[C2-ollin] single·framed — schema'
+    vars:
+      {
+        audioFile: interview-c2-ollin.mp3,
+        transcript: 'file://transcript-c2-ollin.txt',
+        candidateName: Ollin,
+        pipeline: single,
+        transcriptMode: framed,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  - description: '[C2-ollin] dual — schema'
+    vars:
+      {
+        audioFile: interview-c2-ollin.mp3,
+        transcript: 'file://transcript-c2-ollin.txt',
+        candidateName: Ollin,
+        pipeline: dual,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement','professionalCommunication','discourseManagement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present-dual
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  # ── Calibration: C2-ollin no deflation ───────────────────────────────────────
+
+  - description: '[C2-ollin] single·raw — no deflation'
+    vars:
+      {
+        audioFile: interview-c2-ollin.mp3,
+        transcript: 'file://transcript-c2-ollin.txt',
+        candidateName: Ollin,
+        pipeline: single,
+        transcriptMode: raw,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-c2-ollin
+      - type: llm-rubric
+        value: The assessment must assign C1 or C2, not B2 or below, to a highly proficient candidate with near-native fluency, wide vocabulary, and virtually error-free grammar.
+        metric: calibration/rubric-c2-ollin
+
+  - description: '[C2-ollin] single·framed — no deflation'
+    vars:
+      {
+        audioFile: interview-c2-ollin.mp3,
+        transcript: 'file://transcript-c2-ollin.txt',
+        candidateName: Ollin,
+        pipeline: single,
+        transcriptMode: framed,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-c2-ollin
+      - type: llm-rubric
+        value: The assessment must assign C1 or C2, not B2 or below, to a highly proficient candidate with near-native fluency, wide vocabulary, and virtually error-free grammar.
+        metric: calibration/rubric-c2-ollin
+
+  - description: '[C2-ollin] dual — no deflation'
+    vars:
+      {
+        audioFile: interview-c2-ollin.mp3,
+        transcript: 'file://transcript-c2-ollin.txt',
+        candidateName: Ollin,
+        pipeline: dual,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-c2-ollin
+      - type: llm-rubric
+        value: The assessment must assign C1 or C2, not B2 or below, to a highly proficient candidate with near-native fluency, wide vocabulary, and virtually error-free grammar.
+        metric: calibration/rubric-c2-ollin
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Native speaker fixture
+  # ─────────────────────────────────────────────────────────────────────────────
+
+  # ── Schema validity ──────────────────────────────────────────────────────────
+
+  - description: '[native] single·raw — schema'
+    vars:
+      {
+        audioFile: interview-native-trimmed.mp4,
+        transcript: 'file://transcript-native.txt',
+        candidateName: Candidate,
+        pipeline: single,
+        transcriptMode: raw,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  - description: '[native] single·framed — schema'
+    vars:
+      {
+        audioFile: interview-native-trimmed.mp4,
+        transcript: 'file://transcript-native.txt',
+        candidateName: Candidate,
+        pipeline: single,
+        transcriptMode: framed,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  - description: '[native] dual — schema (incl. professionalCommunication/discourseManagement)'
+    vars:
+      {
+        audioFile: interview-native-trimmed.mp4,
+        transcript: 'file://transcript-native.txt',
+        candidateName: Candidate,
+        pipeline: dual,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement','professionalCommunication','discourseManagement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present-dual
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  # ── Calibration: native speaker no deflation ─────────────────────────────────
+
+  - description: '[native] single·raw — no deflation'
+    vars:
+      {
+        audioFile: interview-native-trimmed.mp4,
+        transcript: 'file://transcript-native.txt',
+        candidateName: Candidate,
+        pipeline: single,
+        transcriptMode: raw,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-native
+      - type: llm-rubric
+        value: The assessment must assign C2 (or at minimum C1) to a native English speaker with effortless, natural fluency and zero grammatical errors.
+        metric: calibration/rubric-native
+
+  - description: '[native] single·framed — no deflation'
+    vars:
+      {
+        audioFile: interview-native-trimmed.mp4,
+        transcript: 'file://transcript-native.txt',
+        candidateName: Candidate,
+        pipeline: single,
+        transcriptMode: framed,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-native
+      - type: llm-rubric
+        value: The assessment must assign C2 (or at minimum C1) to a native English speaker with effortless, natural fluency and zero grammatical errors.
+        metric: calibration/rubric-native
+
+  - description: '[native] dual — no deflation'
+    vars:
+      {
+        audioFile: interview-native-trimmed.mp4,
+        transcript: 'file://transcript-native.txt',
+        candidateName: Candidate,
+        pipeline: dual,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-native
+      - type: llm-rubric
+        value: The assessment must assign C2 (or at minimum C1) to a native English speaker with effortless, natural fluency and zero grammatical errors.
+        metric: calibration/rubric-native
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Native speaker 2 fixture
+  # ─────────────────────────────────────────────────────────────────────────────
+
+  # ── Schema validity ──────────────────────────────────────────────────────────
+
+  - description: '[native2] single·raw — schema'
+    vars:
+      {
+        audioFile: interview-native2-trimmed.mp4,
+        transcript: 'file://transcript-native2.txt',
+        candidateName: Candidate,
+        pipeline: single,
+        transcriptMode: raw,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  - description: '[native2] single·framed — schema'
+    vars:
+      {
+        audioFile: interview-native2-trimmed.mp4,
+        transcript: 'file://transcript-native2.txt',
+        candidateName: Candidate,
+        pipeline: single,
+        transcriptMode: framed,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  - description: '[native2] dual — schema (incl. professionalCommunication/discourseManagement)'
+    vars:
+      {
+        audioFile: interview-native2-trimmed.mp4,
+        transcript: 'file://transcript-native2.txt',
+        candidateName: Candidate,
+        pipeline: dual,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement','professionalCommunication','discourseManagement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present-dual
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  # ── Calibration: native speaker 2 no deflation ───────────────────────────────
+
+  - description: '[native2] single·raw — no deflation'
+    vars:
+      {
+        audioFile: interview-native2-trimmed.mp4,
+        transcript: 'file://transcript-native2.txt',
+        candidateName: Candidate,
+        pipeline: single,
+        transcriptMode: raw,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-native2
+      - type: llm-rubric
+        value: The assessment must assign C2 (or at minimum C1) to a native English speaker with effortless, natural fluency and zero grammatical errors.
+        metric: calibration/rubric-native2
+
+  - description: '[native2] single·framed — no deflation'
+    vars:
+      {
+        audioFile: interview-native2-trimmed.mp4,
+        transcript: 'file://transcript-native2.txt',
+        candidateName: Candidate,
+        pipeline: single,
+        transcriptMode: framed,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-native2
+      - type: llm-rubric
+        value: The assessment must assign C2 (or at minimum C1) to a native English speaker with effortless, natural fluency and zero grammatical errors.
+        metric: calibration/rubric-native2
+
+  - description: '[native2] dual — no deflation'
+    vars:
+      {
+        audioFile: interview-native2-trimmed.mp4,
+        transcript: 'file://transcript-native2.txt',
+        candidateName: Candidate,
+        pipeline: dual,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-native2
+      - type: llm-rubric
+        value: The assessment must assign C2 (or at minimum C1) to a native English speaker with effortless, natural fluency and zero grammatical errors.
+        metric: calibration/rubric-native2
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Non-native C1+ fixture (Obed Diaz — same meeting as the native fixture,
+  # spliced from his scattered turns rather than one continuous segment)
+  # ─────────────────────────────────────────────────────────────────────────────
+
+  # ── Schema validity ──────────────────────────────────────────────────────────
+
+  - description: '[obed] single·raw — schema'
+    vars:
+      {
+        audioFile: interview-obed-trimmed.mp3,
+        transcript: 'file://transcript-obed.txt',
+        candidateName: Candidate,
+        pipeline: single,
+        transcriptMode: raw,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  - description: '[obed] single·framed — schema'
+    vars:
+      {
+        audioFile: interview-obed-trimmed.mp3,
+        transcript: 'file://transcript-obed.txt',
+        candidateName: Candidate,
+        pipeline: single,
+        transcriptMode: framed,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  - description: '[obed] dual — schema (incl. professionalCommunication/discourseManagement)'
+    vars:
+      {
+        audioFile: interview-obed-trimmed.mp3,
+        transcript: 'file://transcript-obed.txt',
+        candidateName: Candidate,
+        pipeline: dual,
+      }
+    assert:
+      - { type: is-json, metric: schema/valid-json }
+      - type: javascript
+        value: |
+          const r = JSON.parse(output)
+          const dims = ['vocabulary','grammar','fluency','coherence','pronunciation','accent','interaction','pragmatics','taskAchievement','professionalCommunication','discourseManagement']
+          return dims.every(d => r.scores?.[d]?.level && typeof r.scores[d].score === 'number')
+        metric: schema/all-dimensions-present-dual
+      - type: javascript
+        value: |
+          const ranges = {A1:[5,19],A2:[20,39],B1:[40,59],B2:[60,74],C1:[75,89],C2:[90,100]}
+          const r = JSON.parse(output)
+          return Object.values(r.scores).every(d => { const [lo,hi] = ranges[d.level]??[0,100]; return d.score>=lo && d.score<=hi })
+        metric: schema/scores-in-range
+
+  # ── Calibration: non-native C1+ no deflation ─────────────────────────────────
+
+  - description: '[obed] single·raw — no deflation'
+    vars:
+      {
+        audioFile: interview-obed-trimmed.mp3,
+        transcript: 'file://transcript-obed.txt',
+        candidateName: Candidate,
+        pipeline: single,
+        transcriptMode: raw,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-obed
+      - type: llm-rubric
+        value: The assessment must assign C1 or C2, not B2 or below, to a fluent non-native English speaker who communicates with rare errors and wide vocabulary.
+        metric: calibration/rubric-obed
+
+  - description: '[obed] single·framed — no deflation'
+    vars:
+      {
+        audioFile: interview-obed-trimmed.mp3,
+        transcript: 'file://transcript-obed.txt',
+        candidateName: Candidate,
+        pipeline: single,
+        transcriptMode: framed,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-obed
+      - type: llm-rubric
+        value: The assessment must assign C1 or C2, not B2 or below, to a fluent non-native English speaker who communicates with rare errors and wide vocabulary.
+        metric: calibration/rubric-obed
+
+  - description: '[obed] dual — no deflation'
+    vars:
+      {
+        audioFile: interview-obed-trimmed.mp3,
+        transcript: 'file://transcript-obed.txt',
+        candidateName: Candidate,
+        pipeline: dual,
+      }
+    assert:
+      - type: javascript
+        value: |
+          const o=['A1','A2','B1','B2','C1','C2']; const r=JSON.parse(output)
+          const ls=Object.values(r.scores).map(d=>o.indexOf(d.level)).filter(i=>i>=0).sort((a,b)=>a-b)
+          const m=Math.floor(ls.length/2); const med=ls.length%2===1?ls[m]:Math.min(ls[m-1],ls[m])
+          return med>=o.indexOf('B2')
+        metric: calibration/no-deflation-obed
+      - type: llm-rubric
+        value: The assessment must assign C1 or C2, not B2 or below, to a fluent non-native English speaker who communicates with rare errors and wide vocabulary.
+        metric: calibration/rubric-obed
+
   # ── Quality: which pipeline cites audio evidence for delivery dimensions? ─────
 
   - description: '[B2] delivery audio-evidence — single·raw vs single·framed vs dual'
     vars:
       {
-        audioFile: interview-b2.mp4,
+        audioFile: interview-b2.mp3,
         transcript: 'file://transcript-b2.txt',
-        candidateName: Candidate,
+        candidateName: Victoria,
         pipeline: single,
         transcriptMode: raw,
       }
@@ -262,9 +1523,9 @@ tests:
   - description: '[B2] evidence requirements — single·framed vs dual'
     vars:
       {
-        audioFile: interview-b2.mp4,
+        audioFile: interview-b2.mp3,
         transcript: 'file://transcript-b2.txt',
-        candidateName: Candidate,
+        candidateName: Victoria,
         pipeline: dual,
       }
     assert:

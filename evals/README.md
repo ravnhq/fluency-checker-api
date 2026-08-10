@@ -23,8 +23,43 @@ evals/
   lib/
     runner.ts             # Thin OpenRouter wrapper + helper types
   fixtures/
-    transcript-b1.txt     # Realistic B1-level interview (software dev)
-    transcript-b2.txt     # Realistic B2-level interview (software dev)
+    transcript-b1.txt     # Roberto — real B1 Preliminary for Schools speaking-test
+                           # candidate, official Cambridge English sample video;
+                           # turns spliced from scattered segments across the
+                           # recording (interview-b1.mp3, audio-only)
+    transcript-b1-simone.txt # Simone — second candidate from the same speaking-test
+                           # video as Roberto above (interview-b1-simone.mp3)
+    transcript-b2.txt     # Victoria — real B2 First speaking-test candidate,
+                           # official Cambridge English sample video; turns
+                           # spliced from scattered segments across the
+                           # recording (interview-b2.mp3, audio-only)
+    transcript-b2-edward.txt # Edward — second candidate from the same
+                           # speaking-test video as Victoria above
+                           # (interview-b2-edward.mp3)
+    transcript-c1.txt     # Raphael — real C1 Advanced speaking-test candidate,
+                           # official Cambridge English sample video; turns
+                           # spliced from scattered segments across the
+                           # recording (interview-c1.mp3, audio-only)
+    transcript-c1-maud.txt # Maud — second candidate from the same speaking-test
+                           # video as Raphael above (interview-c1-maud.mp3)
+    transcript-c2.txt     # Rodrigo — real C2 Proficiency speaking-test
+                           # candidate, official Cambridge English sample
+                           # video; turns spliced from scattered segments
+                           # across the recording (interview-c2.mp3, audio-only)
+    transcript-c2-ollin.txt # Ollin — second candidate from the same
+                           # speaking-test video as Rodrigo above
+                           # (interview-c2-ollin.mp3)
+    transcript-native.txt  # Native speaker, expected ceiling C2 — one speaker's turns
+                            # extracted from a multi-person Grain meeting export; audio
+                            # trimmed to that speaker's continuous monologue segment
+                            # (interview-native-trimmed.mp4) to avoid crosstalk
+    transcript-native2.txt # Second native-speaker sample, same extraction approach
+                            # (interview-native2-trimmed.mp4)
+    transcript-obed.txt    # Non-native C1+ speaker (Obed Diaz), same source meeting as
+                            # transcript-native.txt — turns are scattered across the
+                            # recording rather than one monologue, so audio was spliced
+                            # from his 15 individual segments into one clip
+                            # (interview-obed-trimmed.mp3, audio-only — no video needed)
   prompts/
     system.txt            # Promptfoo system prompt template (Nunjucks vars)
   cefr-schema.eval.ts     # Schema validity tests (all dimensions, score ranges)
@@ -38,12 +73,12 @@ evals/
 
 Runs TypeScript tests against real models. Tests assert:
 
-- All 9 dimension keys are present in the JSON response
+- All required dimension keys are present (9 for single-call, 11 for dual — the two extra, `professionalCommunication`/`discourseManagement`, only exist in the dual pipeline's content call)
 - Each dimension's numeric score falls within the correct range for its level
 - `computeOverallLevel` (median) is consistent with dimension scores
-- Summaries are non-empty (> 50 chars)
+- Summaries are non-empty (> 50 chars); dual pipeline dimensions also have non-empty `nextLevelGuidance`
 - Overall level is within ±1 of expected for each fixture transcript
-- No inflation to C1+ for a B1-level candidate
+- No inflation to C1+ for a B1/B2-level candidate; symmetrically, no deflation below B2 for a C1/C2/native-speaker candidate
 
 Evals are isolated in `evals/` — no Docker, no DB, no ffmpeg. Only `OPENROUTER_API_KEY` is needed.
 

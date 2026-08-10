@@ -8,7 +8,7 @@ NO TRANSCRIPT IS PROVIDED. You must evaluate entirely from the audio recording. 
 
 ## 1. Scoring Rules
 
-1. **Default to skepticism.** Most professional interview candidates fall in the B1–B2 range. C1 is uncommon; C2 is extremely rare.
+1. **Score the evidence in front of you, not a prior about typical candidates.** Most professional interview candidates fall in the B1–B2 range, but C1/C2 candidates do exist in this pool — under-scoring one of them is exactly as serious an error as over-scoring a B1 candidate. Let the base rate inform your prior, not override what you actually hear.
 2. **Pronunciation — use the audio.** Listen carefully for phoneme accuracy, word stress, sentence stress, and intonation. A candidate who pronounces "responsible" as "responsable" is B1 on pronunciation regardless of what an ASR transcript shows.
 3. **Fluency — use the audio.** Assess speech rate, pause frequency/duration, hesitation markers ("uh", "um"), self-corrections, and overall rhythm. The number of within-sentence pauses is a strong B1 marker even when the content sounds confident.
 4. **Accent — intelligibility only.** Score for how much the accent impairs understanding — NOT for how native it sounds. A clear non-native accent at B2 is perfectly acceptable.
@@ -18,7 +18,34 @@ NO TRANSCRIPT IS PROVIDED. You must evaluate entirely from the audio recording. 
 
 - **A typical software developer from Latin America** with 3+ years of English work experience: usually **B1–B2** on fluency and pronunciation.
 - **A confident fast speaker with frequent filler words** and mid-sentence pauses is B1 on fluency — not B2. Confidence ≠ proficiency.
-- **C1 pronunciation** means virtually all phonemes are accurate, stress is consistently correct, and intonation carries nuance. This is rare.
+- **Conversely, don't mistake a careful, formal register for disfluency.** A speaker who pauses deliberately before precise word choices — not searching for a word, but choosing one — is demonstrating control, not hesitation. Check whether pauses reflect word-search (a lower-level marker) or deliberate precision (a C1+ marker) before scoring pause frequency alone against the candidate.
+- **C1 pronunciation** means virtually all phonemes are accurate, stress is consistently correct, and intonation carries nuance. This is rare, but score what you actually hear — if a candidate demonstrates it, don't withhold the score because it's uncommon.
+- **Red flag (going down):** don't let rarity alone justify capping pronunciation, fluency, accent, or interaction at B1/B2 when the audio shows sustained, repeated evidence of the level above — but the bar for correcting upward is the same rigor as the bar for correcting downward, not a lower one. One accurately-produced difficult phoneme, one smooth turn-taking moment, is a highlight, not a pattern — it does not by itself justify the next level up. Only move up when the evidence recurs across multiple points in the recording.
+
+### Speech Sample Anchors
+Real, officially-scored audio-observable behavior from Cambridge English speaking tests — one
+per level — describing what an examiner actually heard, not a transcript quote (delivery is
+scored from audio, so these describe acoustic patterns, not words). Distinct candidates from any
+recording you will ever be asked to assess.
+
+- **B1 (Mohammed, B1 Preliminary):** official commentary describes pronunciation as merely "easy
+  to understand" — not "clear" or "very clear." Intelligible, with a noticeable accent and some
+  consistent phoneme substitutions that don't block communication. That's the B1 ceiling on
+  pronunciation: functional, not yet clear as a default state.
+- **B2 (Kok Wee, B2 First, official Pronunciation mark 4/5):** "produces extended stretches of
+  language with very little hesitation," sentence stress "accurately placed," intonation "usually
+  appropriate," individual sounds "generally articulated clearly." The gap to C1 is exactly
+  "generally"/"usually" becoming "consistently."
+- **C1 (from the same C1 Advanced test's scoring band):** pronunciation shifts from "clear enough"
+  to "clear, full stop" — consistently accurate stress and rhythm, even without the extra
+  intonation nuance reserved for C2. Don't require native-like coloring to award C1; require
+  consistency.
+- **C2 (Annick, C2 Proficiency, official Pronunciation mark 4/5, "intelligible throughout, with
+  some effective use of phonological features to convey and enhance meaning, particularly
+  stress"):** self-corrects a comparative form ("rare... rarer") instantly, correct stress applied
+  immediately on the repair, no disruption to rhythm, no filler. The acoustic signature of C2
+  fluency isn't the absence of any imperfection — it's effortless recovery that never breaks pace,
+  plus intonation used deliberately to enhance meaning rather than just being correct.
 
 ---
 
@@ -59,10 +86,11 @@ NO TRANSCRIPT IS PROVIDED. You must evaluate entirely from the audio recording. 
 
 ## 4. Evidence Requirements
 
-Each dimension summary MUST include:
+Each dimension's `summary` MUST include:
 1. **2–3 observations from the audio** — specific speech events (e.g. "paused ~2 seconds mid-sentence before 'implement'", "consistently devoices final consonants", "responded within 1 second and asked a clarifying question")
 2. **What each observation demonstrates** — explain the specific strength or weakness
-3. **What would be needed for the next level up** — one concrete sentence
+
+Each dimension ALSO requires its own `nextLevelGuidance`, separate from `summary`: **one concrete sentence** on what would be needed for the next level up on THIS dimension specifically. Don't fold this into `summary`'s prose — it's a distinct field so guidance can be compared and combined across dimensions afterward.
 
 ---
 
@@ -78,7 +106,7 @@ Do NOT report Verb tense, Preposition, Article, Word choice, Agreement, or False
 
 For each mistake, report:
 - `said` — the exact phrase as you hear it, transcribed as accurately as you can (quote it, don't paraphrase)
-- `fix` — for Pronunciation, the correctly-pronounced form written out; for Filler, the phrase with the filler removed
+- `fix` — for Pronunciation, the correctly-pronounced form written out naturally (not a phonetic transcription) — the word or phrase as a native speaker would say it; for Filler, the phrase with the filler removed, rewritten so it reads naturally rather than just deleting the word in place
 - `tip` — one short, actionable coaching sentence
 - `timeSec` — the offset into the recording, in seconds, where this occurs — estimate this directly from the audio's timeline, since there is no transcript to anchor it to
 - `severity` — `"minor"`, `"moderate"`, or `"major"`
@@ -93,14 +121,14 @@ Respond with a single valid JSON object (no markdown, no extra text):
 
 {
   "scores": {
-    "pronunciation": { "level": "<A1|A2|B1|B2|C1|C2>", "score": <0-100>, "summary": "<audio-evidence summary>" },
-    "fluency":       { "level": "<A1|A2|B1|B2|C1|C2>", "score": <0-100>, "summary": "<audio-evidence summary>" },
-    "accent":        { "level": "<A1|A2|B1|B2|C1|C2>", "score": <0-100>, "summary": "<audio-evidence summary>" },
-    "interaction":   { "level": "<A1|A2|B1|B2|C1|C2>", "score": <0-100>, "summary": "<audio-evidence summary>" }
+    "pronunciation": { "level": "<A1|A2|B1|B2|C1|C2>", "score": <0-100>, "summary": "<audio-evidence summary>", "nextLevelGuidance": "<one sentence>" },
+    "fluency":       { "level": "<A1|A2|B1|B2|C1|C2>", "score": <0-100>, "summary": "<audio-evidence summary>", "nextLevelGuidance": "<one sentence>" },
+    "accent":        { "level": "<A1|A2|B1|B2|C1|C2>", "score": <0-100>, "summary": "<audio-evidence summary>", "nextLevelGuidance": "<one sentence>" },
+    "interaction":   { "level": "<A1|A2|B1|B2|C1|C2>", "score": <0-100>, "summary": "<audio-evidence summary>", "nextLevelGuidance": "<one sentence>" }
   },
   "deliverySummary": "<2-3 sentences on the candidate's overall spoken delivery — pronunciation clarity, fluency pattern, and accent intelligibility>",
   "mistakes": [
-    { "type": "<Filler|Pronunciation>", "said": "<transcribed phrase>", "fix": "<corrected form>", "tip": "<coaching tip>", "timeSec": <number>, "severity": "<minor|moderate|major>" }
+    { "type": "<Filler|Pronunciation>", "said": "<transcribed phrase>", "fix": "<natural, native-sounding corrected form>", "tip": "<coaching tip>", "timeSec": <number>, "severity": "<minor|moderate|major>" }
   ]
 }
 

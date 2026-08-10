@@ -1,5 +1,8 @@
-import { generateObject } from 'ai'
+import { generateObject, generateText } from 'ai'
+import type { LanguageModel, ModelMessage } from 'ai'
+import type { z } from 'zod'
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
+import { jsonrepair } from 'jsonrepair'
 import { formatBytes } from '../../frontend/lib/format'
 import {
   buildSystemPrompt,
@@ -27,6 +30,114 @@ import type { SSEStream } from '../lib/sse'
 const openrouter = createOpenRouter({
   apiKey: env.OPENROUTER_API_KEY,
 })
+
+/**
+ * @openrouter/ai-sdk-provider always translates generateObject()'s schema
+ * into `response_format: {type: 'json_schema', ...}` — OpenAI's audio-preview
+ * chat models (gpt-audio / gpt-4o-audio*) don't support Structured Outputs
+ * and reject that request shape outright.
+ */
+const NO_STRUCTURED_OUTPUT_MODELS = [
+  /^openai\/gpt-audio\b/,
+  /^openai\/gpt-4o-audio\b/,
+]
+
+function supportsStructuredOutput(model: string): boolean {
+  return !NO_STRUCTURED_OUTPUT_MODELS.some((re) => re.test(model))
+}
+
+/**
+ * The dual pipeline's delivery call sends audio with no text content —
+ * OpenAI's audio-preview family rejects that ("requires that either input
+ * content or output modality contain audio"), because @openrouter/ai-sdk-provider
+ * has no way to send the modalities/audio params this API expects whenever a
+ * message contains audio (confirmed: adding a trivial text part alongside the
+ * audio does not resolve it, so this isn't about message shape). Same model
+ * family as supportsStructuredOutput, for the same underlying reason — no
+ * request-shape workaround exists in this provider version.
+ */
+export function supportsDualPipeline(model: string): boolean {
+  return !NO_STRUCTURED_OUTPUT_MODELS.some((re) => re.test(model))
+}
+
+/** Downgrades 'dual' to 'single' for models that can't do the dual pipeline's audio-only delivery call. */
+async function resolvePipeline(
+  model: string,
+  pipeline: 'single' | 'dual',
+  log: (msg: string) => Promise<void>,
+): Promise<'single' | 'dual'> {
+  if (pipeline === 'dual' && !supportsDualPipeline(model)) {
+    await log(
+      `[pipeline] ${model} does not support the dual pipeline — falling back to single`,
+    )
+    return 'single'
+  }
+  return pipeline
+}
+
+/**
+ * Wraps generateObject(), falling back to plain generateText() + manual
+ * JSON parsing for models that reject `response_format: json_schema` (see
+ * supportsStructuredOutput above). Note: `generateText`'s own `output` /
+ * `experimental_output` (Output.object()) option still sets `responseFormat`
+ * under the hood and hits the exact same provider error — it is NOT a
+ * response_format-free path. The only way to avoid response_format entirely
+ * is to omit `output` altogether and parse the raw text ourselves; our
+ * system prompts already spell out the exact JSON shape to return.
+ */
+export async function generateAssessmentObject<T>(opts: {
+  model: string
+  llmModel: LanguageModel
+  schema: z.ZodType<T>
+  messages: ModelMessage[]
+}): Promise<{
+  object: T
+  usage: { inputTokens?: number; outputTokens?: number }
+}> {
+  if (supportsStructuredOutput(opts.model)) {
+    return generateObject({
+      model: opts.llmModel,
+      schema: opts.schema,
+      messages: opts.messages,
+    })
+  }
+  const { text, usage } = await generateText({
+    model: opts.llmModel,
+    messages: opts.messages,
+  })
+  const jsonText = text
+    .trim()
+    .replace(/^```(?:json)?\n?/, '')
+    .replace(/\n?```$/, '')
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(jsonText)
+  } catch {
+    // Without response_format enforcement, models occasionally emit
+    // near-valid JSON — an unescaped literal quote inside a summary string,
+    // an invalid `\'` escape, a missing closing brace. jsonrepair fixes the
+    // common cases; if it still can't parse, fall through to the original
+    // text in the error below for debugging.
+    try {
+      parsed = JSON.parse(jsonrepair(jsonText))
+    } catch (err) {
+      throw new Error(
+        `Model response was not valid JSON (${opts.model}): ${err instanceof Error ? err.message : String(err)}\nRaw text (first 2000 chars): ${text.slice(0, 2000)}`,
+      )
+    }
+  }
+  // Without response_format enforcement the model sometimes omits an array
+  // field entirely when it judges it empty (e.g. zero mistakes for a
+  // flawless speaker) rather than sending `[]` — default it before validating.
+  if (
+    parsed !== null &&
+    typeof parsed === 'object' &&
+    !('mistakes' in parsed)
+  ) {
+    ;(parsed as Record<string, unknown>).mistakes = []
+  }
+  return { object: opts.schema.parse(parsed), usage }
+}
 
 /**
  * Map raw infrastructure errors to short, user-safe messages.
@@ -70,29 +181,101 @@ export function toUserError(err: unknown): string {
 const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 
 /**
- * Compute the overall CEFR level as the median of all dimension levels.
- * With 9 dimensions the median is the 5th value when sorted.
- * If any dimension is missing, it is skipped.
+ * Score ranges that must be respected per CEFR level — mirrors the identical
+ * table hardcoded in system-prompt.txt / system-prompt-content.txt /
+ * system-prompt-delivery.txt. Single source of truth for score→band mapping
+ * (evals/lib/runner.ts imports this rather than keeping its own copy).
+ */
+export const SCORE_RANGES: Record<
+  (typeof CEFR_ORDER)[number],
+  [number, number]
+> = {
+  A1: [5, 19],
+  A2: [20, 39],
+  B1: [40, 59],
+  B2: [60, 74],
+  C1: [75, 89],
+  C2: [90, 100],
+}
+
+/** Maps a numeric 0-100 score to its CEFR_ORDER index, clamping out-of-range values. */
+export function scoreToLevelIndex(score: number): number {
+  const idx = CEFR_ORDER.findIndex(
+    (level) =>
+      score >= SCORE_RANGES[level][0] && score <= SCORE_RANGES[level][1],
+  )
+  if (idx !== -1) return idx
+  return score < SCORE_RANGES.A1[0] ? 0 : CEFR_ORDER.length - 1
+}
+
+/**
+ * Compute the overall CEFR level as a bounded blend of the median-of-labels
+ * (the original, inflation-vetted default) and the mean-of-numeric-scores.
+ *
+ * Why not median alone: CEFR `level` is a monotonic step function of `score`
+ * (same boundaries as SCORE_RANGES above), so median-of-scores would pick the
+ * same dimension as median-of-labels — not a meaningfully different signal.
+ * The mean is the one aggregate that uses magnitude, not rank: it can tell
+ * "6 of 11 dimensions labeled one band low, clustered at the TOP of that
+ * band" apart from the same 6 sitting at the bottom — information a pure
+ * ordinal median discards, and the mechanism by which a genuine top-band
+ * candidate can still get bucketed into the wrong band because a bare
+ * ordinal majority controls the whole result.
+ *
+ * Deliberately bounded to [medianIdx, medianIdx + 1]: the mean can pull the
+ * result up by at most one band above the median, and never below it. Every
+ * case where the median already lands at ≤B2 (i.e. every inflation-guard
+ * fixture today) is therefore mathematically incapable of exceeding one band
+ * above that — this cannot regress the "does not inflate to C1+" checks, not
+ * just empirically unlikely to.
+ *
+ * With 9 dimensions the median is the 5th value when sorted; with an even
+ * count, the lower of the two middle values is used (conservative) — though
+ * every schema in this codebase (9-dim single-call, 11-dim merged dual) has
+ * an odd dimension count today, so that branch is unreachable in practice
+ * (see the dimension-count test in assessment.test.ts, which exists so a
+ * future dimension addition/removal makes this branch live again visibly,
+ * rather than silently inheriting a tie-break tuned for the opposite
+ * (inflation) threat model).
+ *
+ * If any dimension is missing, it is skipped. If no dimension carries a
+ * numeric `score`, falls back to the median alone.
  */
 export function computeOverallLevel(
-  scores: Record<string, { level: string } | undefined>,
+  scores: Record<string, { level: string; score?: number } | undefined>,
 ): string {
-  const levels = Object.values(scores)
-    .filter(
-      (s): s is { level: string } => s != null && typeof s.level === 'string',
-    )
+  const entries = Object.values(scores).filter(
+    (s): s is { level: string; score?: number } =>
+      s != null && typeof s.level === 'string',
+  )
+
+  const levels = entries
     .map((s) => CEFR_ORDER.indexOf(s.level as (typeof CEFR_ORDER)[number]))
     .filter((i) => i !== -1)
     .sort((a, b) => a - b)
 
   if (levels.length === 0) return 'B1' // fallback
   const mid = Math.floor(levels.length / 2)
-  // For even count, take the lower of the two middle values (conservative)
+  // For even count, take the lower of the two middle values (conservative).
   const medianIdx =
     levels.length % 2 === 1
       ? levels[mid]
       : Math.min(levels[mid - 1], levels[mid])
-  return CEFR_ORDER[medianIdx]
+
+  const numericScores = entries
+    .map((s) => s.score)
+    .filter((s): s is number => typeof s === 'number')
+
+  if (numericScores.length === 0) return CEFR_ORDER[medianIdx]
+
+  const meanScore =
+    numericScores.reduce((sum, s) => sum + s, 0) / numericScores.length
+  const meanScoreIdx = scoreToLevelIndex(meanScore)
+
+  const cappedMeanIdx = Math.min(meanScoreIdx, medianIdx + 1)
+  const finalIdx = Math.max(medianIdx, cappedMeanIdx)
+
+  return CEFR_ORDER[finalIdx]
 }
 
 /**
@@ -126,6 +309,43 @@ export function computeConfidence(
   if (spread <= 1) return 'high'
   if (spread <= 2) return 'medium'
   return 'low'
+}
+
+/**
+ * Synthesizes a holistic "what's holding you back from the next level"
+ * paragraph — sourced from the English team's own manual rubric (see
+ * docs/llm-configuration.md). No extra LLM call: the dual pipeline's delivery
+ * and content calls run in parallel with no shared context, so nothing is
+ * positioned to write a cross-dimension synthesis directly, and a third
+ * synthesis call would add latency/cost/another failure point to a pipeline
+ * chosen specifically for speed and accuracy.
+ *
+ * Picks the `count` lowest-*scoring* dimensions (numeric score, not just CEFR
+ * band, for finer tie-breaking) and joins their own `nextLevelGuidance`
+ * sentences. Dimensions missing `nextLevelGuidance` (e.g. from the legacy
+ * single-call pipeline, where it's optional) are skipped rather than
+ * producing a broken sentence.
+ */
+export function computeNextLevelGuidance(
+  scores: Record<
+    string,
+    { score: number; nextLevelGuidance?: string } | undefined
+  >,
+  count = 3,
+): string | undefined {
+  const entries = Object.entries(scores)
+    .filter(
+      (
+        entry,
+      ): entry is [string, { score: number; nextLevelGuidance: string }] =>
+        entry[1] != null && typeof entry[1].nextLevelGuidance === 'string',
+    )
+    .sort((a, b) => a[1].score - b[1].score)
+    .slice(0, count)
+
+  if (entries.length === 0) return undefined
+
+  return entries.map(([, dim]) => dim.nextLevelGuidance).join(' ')
 }
 
 export type AssessmentPipeline = 'single' | 'dual'
@@ -169,8 +389,9 @@ export async function callLLM(
     `[single] sending ${formatBytes(audioBytes.byteLength)} audio + transcript (${transcript.length} chars) to ${model}…`,
   )
   const t0 = Date.now()
-  const { object, usage } = await generateObject({
-    model: openrouter(model),
+  const { object, usage } = await generateAssessmentObject({
+    model,
+    llmModel: openrouter(model),
     schema: singleAssessmentSchema,
     messages: [
       { role: 'system', content: buildSystemPrompt(candidateName) },
@@ -276,8 +497,9 @@ export async function callLLMDual(
   const [deliveryRes, contentRes] = await Promise.all([
     // Call 1 — audio only, delivery dimensions
     wrap('delivery', () =>
-      generateObject({
-        model: llmModel,
+      generateAssessmentObject({
+        model,
+        llmModel,
         schema: deliverySchema,
         messages: [
           { role: 'system', content: buildDeliveryPrompt(candidateName) },
@@ -292,8 +514,9 @@ export async function callLLMDual(
     ),
     // Call 2 — transcript only, content dimensions
     wrap('content', () =>
-      generateObject({
-        model: llmModel,
+      generateAssessmentObject({
+        model,
+        llmModel,
         schema: contentSchema,
         messages: [
           { role: 'system', content: buildContentPrompt(candidateName) },
@@ -366,14 +589,21 @@ export async function runR2Assessment(
     )
 
     await stream.writeSSE({ data: JSON.stringify({ stage: 'assessing' }) })
+    const effectivePipeline = await resolvePipeline(model, pipeline, log)
     const assessment =
-      pipeline === 'dual'
+      effectivePipeline === 'dual'
         ? await callLLMDual(model, audioBytes, transcript, candidateName, log)
         : await callLLM(model, audioBytes, transcript, candidateName, log)
 
     const overallLevel = computeOverallLevel(assessment.scores)
     const confidence = computeConfidence(assessment.scores, overallLevel)
-    const result = { ...assessment, overallLevel, confidence }
+    const nextLevelGuidance = computeNextLevelGuidance(assessment.scores)
+    const result = {
+      ...assessment,
+      overallLevel,
+      confidence,
+      nextLevelGuidance,
+    }
     await completeAssessment(assessmentId, JSON.stringify(result))
 
     await stream.writeSSE({
@@ -441,14 +671,21 @@ export async function runMultipartAssessment(
     const audioBytes = await extractAudioFromVideo(file, stream, log)
 
     await stream.writeSSE({ data: JSON.stringify({ stage: 'assessing' }) })
+    const effectivePipeline = await resolvePipeline(model, pipeline, log)
     const assessment =
-      pipeline === 'dual'
+      effectivePipeline === 'dual'
         ? await callLLMDual(model, audioBytes, transcript, candidateName, log)
         : await callLLM(model, audioBytes, transcript, candidateName, log)
 
     const overallLevel = computeOverallLevel(assessment.scores)
     const confidence = computeConfidence(assessment.scores, overallLevel)
-    const result = { ...assessment, overallLevel, confidence }
+    const nextLevelGuidance = computeNextLevelGuidance(assessment.scores)
+    const result = {
+      ...assessment,
+      overallLevel,
+      confidence,
+      nextLevelGuidance,
+    }
     await completeAssessment(assessmentId, JSON.stringify(result))
 
     await stream.writeSSE({
@@ -544,14 +781,21 @@ export async function runGrainAssessment(
     )
 
     await stream.writeSSE({ data: JSON.stringify({ stage: 'assessing' }) })
+    const effectivePipeline = await resolvePipeline(model, pipeline, log)
     const assessment =
-      pipeline === 'dual'
+      effectivePipeline === 'dual'
         ? await callLLMDual(model, audioBytes, transcript, candidateName, log)
         : await callLLM(model, audioBytes, transcript, candidateName, log)
 
     const overallLevel = computeOverallLevel(assessment.scores)
     const confidence = computeConfidence(assessment.scores, overallLevel)
-    const result = { ...assessment, overallLevel, confidence }
+    const nextLevelGuidance = computeNextLevelGuidance(assessment.scores)
+    const result = {
+      ...assessment,
+      overallLevel,
+      confidence,
+      nextLevelGuidance,
+    }
     await completeAssessment(assessmentId, JSON.stringify(result))
 
     await stream.writeSSE({

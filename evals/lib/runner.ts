@@ -19,7 +19,6 @@
  * Completely isolated from server infrastructure — no DB, no R2, no SSE.
  * Only requires OPENROUTER_API_KEY and ffmpeg (bundled via ffmpeg-static).
  */
-import { generateObject } from 'ai'
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
 import ffmpegStatic from 'ffmpeg-static'
 import { spawn } from 'node:child_process'
@@ -38,16 +37,24 @@ import {
   deliverySchema,
   contentSchema,
 } from '../../src/server/services/assessment-schema.js'
+import {
+  computeNextLevelGuidance,
+  computeOverallLevel,
+  generateAssessmentObject,
+  SCORE_RANGES,
+} from '../../src/server/services/assessment.js'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 export type CefrLevel = (typeof CEFR_ORDER)[number]
+export { computeOverallLevel, SCORE_RANGES }
 
 export interface DimensionScore {
   level: CefrLevel
   score: number
   summary: string
+  nextLevelGuidance?: string
 }
 
 export interface AssessmentResult {
@@ -62,18 +69,14 @@ export interface AssessmentResult {
     interaction?: DimensionScore
     pragmatics?: DimensionScore
     taskAchievement?: DimensionScore
+    // Only present via the dual pipeline's content call (see
+    // contentSchema in assessment-schema.ts) — added from the English
+    // team's own manual grading rubric.
+    professionalCommunication?: DimensionScore
+    discourseManagement?: DimensionScore
   }
+  nextLevelGuidance?: string
   summary: string
-}
-
-/** Score ranges that must be respected per CEFR level. */
-export const SCORE_RANGES: Record<CefrLevel, [number, number]> = {
-  A1: [5, 19],
-  A2: [20, 39],
-  B1: [40, 59],
-  B2: [60, 74],
-  C1: [75, 89],
-  C2: [90, 100],
 }
 
 /**
@@ -163,26 +166,6 @@ export function buildTranscriptText(
   return `Transcript:\n${transcript}`
 }
 
-export function computeOverallLevel(
-  scores: Record<string, { level: string } | undefined>,
-): CefrLevel {
-  const levels = Object.values(scores)
-    .filter(
-      (s): s is { level: string } => s != null && typeof s.level === 'string',
-    )
-    .map((s) => CEFR_ORDER.indexOf(s.level as CefrLevel))
-    .filter((i) => i !== -1)
-    .sort((a, b) => a - b)
-
-  if (levels.length === 0) return 'B1'
-  const mid = Math.floor(levels.length / 2)
-  const medianIdx =
-    levels.length % 2 === 1
-      ? levels[mid]
-      : Math.min(levels[mid - 1], levels[mid])
-  return CEFR_ORDER[medianIdx]
-}
-
 // ── Runner ────────────────────────────────────────────────────────────────────
 
 export interface RunEvalOpts {
@@ -210,8 +193,9 @@ async function runSingle(
   opts: Required<RunEvalOpts>,
   audioBytes: Uint8Array,
 ): Promise<AssessmentResult> {
-  const { object } = await generateObject({
-    model: or(opts.model),
+  const { object } = await generateAssessmentObject({
+    model: opts.model,
+    llmModel: or(opts.model),
     schema: singleAssessmentSchema,
     messages: [
       { role: 'system', content: buildSystemPrompt(opts.candidateName) },
@@ -239,8 +223,9 @@ async function runDual(
 ): Promise<AssessmentResult> {
   const [deliveryRes, contentRes] = await Promise.all([
     // Call 1: delivery — audio only, no transcript
-    generateObject({
-      model: or(opts.model),
+    generateAssessmentObject({
+      model: opts.model,
+      llmModel: or(opts.model),
       schema: deliverySchema,
       messages: [
         { role: 'system', content: buildDeliveryPrompt(opts.candidateName) },
@@ -253,8 +238,9 @@ async function runDual(
       ],
     }),
     // Call 2: content — transcript only
-    generateObject({
-      model: or(opts.model),
+    generateAssessmentObject({
+      model: opts.model,
+      llmModel: or(opts.model),
       schema: contentSchema,
       messages: [
         { role: 'system', content: buildContentPrompt(opts.candidateName) },
@@ -279,8 +265,14 @@ async function runDual(
   ]
     .filter(Boolean)
     .join(' ')
+  const nextLevelGuidance = computeNextLevelGuidance(scores)
 
-  return { overallLevel, scores, summary } as AssessmentResult
+  return {
+    overallLevel,
+    scores,
+    summary,
+    nextLevelGuidance,
+  } as AssessmentResult
 }
 
 // ── Public entry point ────────────────────────────────────────────────────────

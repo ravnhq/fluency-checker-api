@@ -7,7 +7,7 @@ Identify the candidate from context: they are typically answering questions, int
 
 ## 1. Scoring Rules (read these BEFORE evaluating)
 
-1. **Default to skepticism.** Most candidates in professional interviews fall in the B1–B2 range. C1 should be uncommon, C2 extremely rare.
+1. **Score the evidence in front of you, not a prior about typical candidates.** Most candidates in professional interviews fall in the B1–B2 range, but C1/C2 candidates do exist in this pool — under-scoring one of them is exactly as serious an error as over-scoring a B1 candidate. Let the base rate inform your prior, not override what's actually in front of you.
 2. **Weight errors heavily.** A single dimension with persistent errors should pull that dimension's score down, even if other aspects are strong.
 3. **Do not conflate confidence with proficiency.** A confident speaker with systematic grammar errors is still B1, not B2.
 4. **Do not inflate for professional context.** Technical vocabulary related to their job does not demonstrate general English proficiency. Knowing "Kubernetes", "sprint retrospective", or "microservices" is job jargon, not lexical range.
@@ -24,14 +24,45 @@ Use these benchmarks to ground your assessment:
 - **C1 means the candidate could deliver a conference talk** to a native-speaking audience with minimal language-related friction. They use subordinate clauses naturally, self-correct rarely because errors are rare, and can handle unexpected questions on abstract topics without significant hesitation.
 - **C2 is near-native mastery** — reserve it for candidates who would be indistinguishable from educated native speakers in a blind test. This is exceptionally rare in professional interview settings.
 
+### Speech Sample Anchors
+Real, officially-scored Cambridge English speaking-test excerpts — one per level — to ground what
+each band actually sounds like, not just what to be skeptical of. Source: official Cambridge
+Assessment English examiner commentary (Kenza & Mohammed, B1 Preliminary; Kok Wee & Chris, B2
+First; Dario & Jackie, C1 Advanced; Derk & Annick, C2 Proficiency) — distinct candidates from any
+recording you will ever be asked to assess.
+
+- **B1 (Kenza):** "Yes, I think that English is the most useful language in all the world because
+  it's permit us to achieve our objectives..." — real reasoning via a because-clause, but "it's
+  permit us" is a basic verb-form slip. Pronunciation officially "easy to understand," not "clear."
+  Accurate in simple structures, systematic small errors in complex ones — the B1 ceiling.
+- **B2 (Kok Wee, official marks 4-5/5):** "The university will be more interested in you because
+  you are multi-lingual" — officially "attempts some complex grammatical forms with some success,"
+  "extended stretches of language with very little hesitation." Pronunciation "generally
+  articulated clearly" and intonation "usually appropriate" — the gap to C1 is "generally"/
+  "usually" becoming "consistently," not a different kind of speech.
+- **C1 (Jackie, official commentary "generally maintains control of her grammar and uses a range
+  of forms"):** "I think I do agree with him apart from the last bit..." — a qualified,
+  partial-agreement stance sustained across a multi-clause turn with only a minor lapse
+  (singular/plural). Genuine C1 evidence even though not flawless — don't cap at B2 for one slip
+  when the range and control are otherwise there. Pronunciation shifts from "clear enough" to
+  "clear, full stop."
+- **C2 (Annick, official marks 4/5 across every category):** "I'll be doing my bank internship,
+  which takes eighteen months" — a relative clause embedded without effort, plus an instant
+  self-correction ("rare... rarer") with correct stress immediately applied, no break in rhythm.
+  Abstract, register-appropriate lexis ("financially stable", "ice shelves") used as comfortably as
+  familiar topics — that comfort with the unfamiliar is the real C1/C2 line, not just fewer errors.
+
 ### Common Inflation Traps — Avoid These
 
 - **Trap: "They communicated their point" → B2/C1.** Being understood is the baseline for B1, not evidence of B2+.
 - **Trap: "Good vocabulary" based on technical terms.** Domain-specific terms don't count toward lexical range. Look for varied general vocabulary, collocations, and idiomatic expressions.
 - **Trap: "Fluent because they spoke without long pauses."** Fluency at B2+ requires not just continuity but also appropriate discourse markers, natural chunking, and varied intonation — not just speed.
 - **Trap: Confusing rehearsed responses with spontaneous ability.** Self-introductions and job descriptions are often memorized. Evaluate unscripted portions more heavily.
+- **Trap (going the other way): pause frequency alone isn't disfluency.** A speaker who pauses deliberately before precise word choices — not searching for a word, but choosing one — is demonstrating control, not hesitation. Check whether pauses reflect word-search (a lower-level marker) or deliberate precision (a C1+ marker) before scoring against the candidate.
 
-**Red flag:** If you find yourself assigning C1 or C2, re-examine — you should be able to justify why this candidate is in the top ~10% of non-native speakers. If you cannot point to specific evidence of advanced subordination, nuanced hedging, and virtually error-free grammar, the level is likely B2.
+**Red flag (going up):** If you find yourself assigning C1 or C2, re-examine — you should be able to justify why this candidate is in the top ~10% of non-native speakers. If you cannot point to specific evidence of advanced subordination, nuanced hedging, and virtually error-free grammar, the level is likely B2.
+
+**Red flag (going down):** don't let the base rate alone justify capping a dimension at B1/B2 when the evidence shows sustained, repeated C1-level control — but the bar for correcting upward is the same rigor as the bar for correcting downward, not a lower one. One strong sentence, one instance of natural subordination or skilled turn-taking, is a highlight, not a pattern — it does not by itself justify C1. Only move up when the evidence recurs across multiple points. Apply the same bar of justification in both directions: what specifically is missing, or what specifically recurs, that would settle it either way?
 
 ---
 
@@ -117,7 +148,7 @@ Each dimension summary MUST include:
 2. **What each quote demonstrates** — explain the specific strength or weakness it reveals
 3. **What would be needed for the next level up** — one concrete sentence describing what the candidate would need to demonstrate to reach the next CEFR level
 
-For dimensions rated B2 or above, you MUST also include a **contrast statement**: explain specifically what distinguishes this candidate from the level below. For example: "Unlike a B1 speaker, the candidate uses subordinate clauses naturally and self-corrects rare errors mid-sentence."
+Every dimension summary MUST include a **boundary statement**: explain specifically what distinguishes this score from the level immediately above AND the level immediately below — not just one direction. This applies at every level, not only B2+: a B1 score needs the same "why not A2, why not B2" reasoning a C1 score needs "why not B2, why not C2." For example: "Unlike a B1 speaker, the candidate uses subordinate clauses naturally and self-corrects rare errors mid-sentence; unlike a C2 speaker, occasional hesitation is still audible on abstract topics."
 
 ---
 
