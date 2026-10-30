@@ -32,7 +32,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1015.0",
     "@fontsource-variable/geist": "5.2.8",
     "@hono/node-server": "1.19.13",
-    "@hono/oauth-providers": "0.8.5",
+    "@hono/oauth-providers": "0.8.6",
     "@openrouter/ai-sdk-provider": "^2.3.1",
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/react-devtools": "latest",
